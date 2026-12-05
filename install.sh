@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# ISPConfig REST API — installer
+# ISPConfig REST API - installer
 #
 # Installs the REST API onto an existing ISPConfig 3.3 server:
 #   • reads the runtime DB credentials from ISPConfig's own config file;
 #   • creates the API-owned metadata tables using a privileged (root) DB login,
-#     the way ISPConfig's own installer does — so the runtime user never needs
+#     the way ISPConfig's own installer does - so the runtime user never needs
 #     CREATE rights;
 #   • serves the app from a DEDICATED web-server vhost backed by a dedicated
 #     php-fpm pool (the standard ISPConfig serving model), reusing ISPConfig's
@@ -333,7 +333,7 @@ ok "Required PHP extensions present"
 if command -v composer >/dev/null 2>&1; then COMPOSER="composer"
 else
   require_phar_for_composer
-  info "Composer not found — fetching and verifying a local copy"
+  info "Composer not found - fetching and verifying a local copy"
   install_composer /usr/local/bin/composer
   COMPOSER="composer"
 fi
@@ -477,7 +477,7 @@ else
   TIMEZONE="$(detect_system_timezone)"
   TIMEZONE_MODE="auto"
   if ! valid_timezone "$TIMEZONE"; then
-    warn "Could not detect a valid system timezone — using UTC (set it later with --timezone)."
+    warn "Could not detect a valid system timezone - using UTC (set it later with --timezone)."
     TIMEZONE="UTC"
   fi
 fi
@@ -542,7 +542,7 @@ FILESYSTEM_DISK=local
 MAIL_MAILER=log
 
 API_VERSION=1.0
-# No dev key in production — mint keys with: ispconfig-rest key:create
+# No dev key in production - mint keys with: ispconfig-rest key:create
 API_DEV_KEY=
 EOF
 write_runtime_env < "$PRIVILEGED_STAGE/app/.env"
@@ -563,7 +563,7 @@ ok "Configuration cached"
 # ---------------------------------------------------------------------------
 # php-fpm pool (dedicated to this app)
 # ---------------------------------------------------------------------------
-SERVE_BACKEND=""   # fpm — recorded for the manager
+SERVE_BACKEND=""   # fpm - recorded for the manager
 WEB_SERVICE="${SERVICE_NAME}-web"
 WEB_STATE="/var/lib/${WEB_SERVICE}"
 
@@ -587,7 +587,7 @@ secure_fpm_socket() {
 write_fpm_pool() {
   local pool="$FPM_POOL_DIR/${SERVICE_NAME}.conf"
   cat > "$pool" <<EOF
-; ISPConfig REST API — dedicated php-fpm pool (managed by install.sh)
+; ISPConfig REST API - dedicated php-fpm pool (managed by install.sh)
 [${SERVICE_NAME}]
 user = ${RUN_USER}
 group = ${RUN_USER}
@@ -770,12 +770,12 @@ setup_nginx() {
 case "$SERVE_MODE" in
   apache) setup_apache;;
   nginx)  setup_nginx;;
-  none)   info "Serve mode 'none' — deploy a web front end yourself (DocumentRoot $INSTALL_DIR/public).";;
+  none)   info "Serve mode 'none' - deploy a web front end yourself (DocumentRoot $INSTALL_DIR/public).";;
   *) die "Unknown serve mode: $SERVE_MODE";;
 esac
 
 # ---------------------------------------------------------------------------
-# Firewall — open the port in ISPConfig's own firewall (falls back to the OS)
+# Firewall - open the port in ISPConfig's own firewall (falls back to the OS)
 # ---------------------------------------------------------------------------
 open_firewall() {
   step "Firewall"
@@ -793,7 +793,7 @@ open_firewall() {
     firewall-cmd --permanent --add-port="${PUBLIC_PORT}/tcp" >/dev/null 2>&1 && firewall-cmd --reload >/dev/null 2>&1 \
       && ok "Port $PUBLIC_PORT opened via firewalld" || warn "firewalld rule failed"
   else
-    warn "No firewall was changed automatically — open port ${PUBLIC_PORT}/tcp yourself if the API is reached from outside."
+    warn "No firewall was changed automatically - open port ${PUBLIC_PORT}/tcp yourself if the API is reached from outside."
   fi
 }
 [ "$SERVE_MODE" != "none" ] && [ "$MIGRATE_OK" = "1" ] && open_firewall
@@ -809,7 +809,7 @@ if [ -f "$STATE_DIR/install.conf" ]; then
     > "$PRIVILEGED_STAGE/extensions.conf" || true
 fi
 cat > "$STATE_DIR/install.conf" <<EOF
-# ISPConfig REST API — install state (managed by install.sh / ispconfig-rest)
+# ISPConfig REST API - install state (managed by install.sh / ispconfig-rest)
 INSTALL_DIR="$INSTALL_DIR"
 RUN_USER="$RUN_USER"
 SERVE_MODE="$SERVE_MODE"
