@@ -146,7 +146,7 @@ the fleet; not an upstream release.
 ### Dependencies
 
 - Update Laravel to 12.71.0 and Tinker to 3.0.2, with their dependencies, and the development tools Sail 1.69.0,
-  Pint 1.32.1, Collision 8.9.5 and Mockery 1.6.15 (Dependabot pull requests #5–#9).
+  Pint 1.32.1, Collision 8.9.5 and Mockery 1.6.15 (Dependabot pull requests #5-#9).
 - Pin `shivammathur/setup-php` in CI to the commit of its 2.37.0 tag instead of the tag object (#10).
 
 ### Upgrade notes
@@ -300,9 +300,9 @@ the hosting extension 1.0.0 works with it. Requires PHP 8.3 or newer and ISPConf
 
 ## [1.1.0] - 2026-10-11
 
-This release makes the repository the ISPConfig REST API alone. The features of the FeldHost hosting deployment —
+This release makes the repository the ISPConfig REST API alone. The features of the FeldHost hosting deployment -
 database operations, website logs and runtime settings, file manager and WordPress tools, WAF, product PHP policies
-and PHP-FPM limits, DNS catalog zones and the server tools — moved to the extension
+and PHP-FPM limits, DNS catalog zones and the server tools - moved to the extension
 [ispconfig-rest-hosting](https://github.com/FELDSAM-INC/ispconfig-rest-hosting) 1.0.0, which this release can
 install and update; the ACME DNS clients and the Ansible roles moved to their own repositories. With the extension
 installed the HTTP API is unchanged. No migrations. Requires PHP 8.3 or newer and ISPConfig 3.3; the HTTP API
@@ -384,7 +384,7 @@ ISPConfig 3.3; the HTTP API continues to use `/api/v1`.
 - Ansible roles to install ISPConfig servers (spec 056): `ansible/site.yml` installs the
   panel (ISPConfig master with ispconfig-rest and its server tools), web/FTP/SSH, database
   and primary DNS servers with the ISPConfig autoinstaller, from groups set in the
-  inventory. Servers join the panel unattended. Web servers get PHP 5.6 and 7.0–8.5 from the sury
+  inventory. Servers join the panel unattended. Web servers get PHP 5.6 and 7.0-8.5 from the sury
   repository, and PHP 5.3 built from source (PHP-FPM, with its own OpenSSL 1.0.2).
   See [Install ISPConfig servers with Ansible](ansible/README.md).
 
