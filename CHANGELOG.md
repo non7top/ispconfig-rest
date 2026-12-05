@@ -5,8 +5,13 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.5.0-fork.5] - 2026-12-05
+
 ### Fixed
 
+- Locked dependencies no longer carry known security advisories: `laravel/framework` 12.71.0 to 12.75.0, and
+  `symfony/http-kernel`, `symfony/mailer` and `symfony/routing` with their related packages (27 lock entries, no
+  constraint changes). `composer audit --locked` reports none.
 - The installer's PHP extension and `phar` checks no longer report loaded extensions as missing. They piped `php -m`
   into `grep -q`, which can exit before PHP finishes writing; under `pipefail` the resulting broken pipe failed the
   check ("Missing PHP extensions: ..."), mostly on single-CPU hosts. The module list is now read once and matched
