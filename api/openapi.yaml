@@ -234,7 +234,7 @@ components:
       $ref: './components/schemas/WebFolder.yaml'
     WebFolderUser:
       $ref: './components/schemas/WebFolderUser.yaml'
-  
+
   # Reusable parameters
   parameters:
     limit:
@@ -245,7 +245,7 @@ components:
       $ref: './components/parameters/sort.yaml'
     order:
       $ref: './components/parameters/order.yaml'
-  
+
   # Reusable responses
   responses:
     BadRequest:
@@ -354,7 +354,7 @@ paths:
     $ref: './modules/client/resellers.yaml#/~1resellers'
   /resellers/{id}:
     $ref: './modules/client/resellers.yaml#/~1resellers~1{id}'
-  
+
   # DNS module paths
   /dns/acme-challenges:
     $ref: './modules/dns/acme-challenges.yaml#/~1dns~1acme-challenges'
@@ -382,7 +382,7 @@ paths:
     $ref: './modules/dns/template.yaml#/~1dns~1templates~1{id}'
   /dns/zone-templates:
     $ref: './modules/dns/zone-templates.yaml#/~1dns~1zone-templates'
-  
+
   # Mail module paths
   /mail/domains:
     $ref: './modules/mail/domains.yaml#/~1mail~1domains'
@@ -458,7 +458,7 @@ paths:
     $ref: './modules/mail/access-rules.yaml#/~1mail~1access-rules'
   /mail/access-rules/{id}:
     $ref: './modules/mail/access-rules.yaml#/~1mail~1access-rules~1{id}'
-  
+
   # Server module paths
   /servers:
     $ref: './modules/server/servers.yaml#/~1servers'
@@ -502,7 +502,7 @@ paths:
     $ref: './modules/server/php-versions.yaml#/~1servers~1{id}~1php-versions'
   /servers/{id}/php-versions/{php_version_id}:
     $ref: './modules/server/php-versions.yaml#/~1servers~1{id}~1php-versions~1{php_version_id}'
-    
+
   # System module paths
   /system/config:
     $ref: './modules/system/system-config.yaml#/~1system~1config'
@@ -551,7 +551,7 @@ paths:
   /me/backups:
     $ref: './modules/me/backups.yaml#/~1me~1backups'
 
-  # Changes module paths (spec 015) — specific before general
+  # Changes module paths (spec 015) - specific before general
   /changes:
     $ref: './modules/changes/changes.yaml#/~1changes'
   /changes/{change_set_id}:
@@ -644,7 +644,7 @@ paths:
     $ref: './modules/sites/cron-jobs.yaml#/~1sites~1cron-jobs'
   /sites/cron-jobs/{id}:
     $ref: './modules/sites/cron-jobs.yaml#/~1sites~1cron-jobs~1{id}'
-    
+
   # Monitor module paths
   /monitor/servers/status:
     $ref: './modules/monitor/server-status.yaml#/~1monitor~1servers~1status'
