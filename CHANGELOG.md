@@ -5,6 +5,13 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The installer's PHP extension and `phar` checks no longer report loaded extensions as missing. They piped `php -m`
+  into `grep -q`, which can exit before PHP finishes writing; under `pipefail` the resulting broken pipe failed the
+  check ("Missing PHP extensions: ..."), mostly on single-CPU hosts. The module list is now read once and matched
+  against the copy.
+
 ## [1.5.0-fork.3] - 2026-11-15
 
 ### Fixed
