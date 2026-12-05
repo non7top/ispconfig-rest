@@ -400,5 +400,48 @@ git() {
                     self.assertFalse(target.exists())
 
 
+class PhpModuleListTests(unittest.TestCase):
+    """The preflight reads `php -m` under `set -euo pipefail`; the fake PHP needs no real PHP."""
+
+    REQUIRED = ['pdo_mysql', 'mbstring', 'openssl', 'tokenizer', 'xml', 'ctype', 'json', 'bcmath', 'fileinfo']
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def run_strict(self, script, modules):
+        # One module per write with a pause between them, so a reader that quits early always hits a broken pipe.
+        php = self.root / 'php-slow-modules'
+        php.write_text('#!/bin/sh\n[ "$1" = -m ] || exit 0\n'
+                       'for module in %s; do printf "%%s\\n" "$module"; sleep 0.05; done\n' % ' '.join(modules))
+        php.chmod(0o755)
+        return subprocess.run(['bash', '-euo', 'pipefail', '-c', 'die(){ echo "$*" >&2; exit 1; }\n' + script],
+                              env=dict(os.environ, PHP_BIN=str(php)), capture_output=True, text=True, timeout=30)
+
+    def test_extension_preflight_does_not_fail_on_a_pipe_closed_by_the_matcher(self):
+        start = INSTALLER.index('MISSING_EXT=""')
+        end = INSTALLER.index('\n', INSTALLER.index('[ -z "$MISSING_EXT" ]'))
+        script = INSTALLER[start:end] + '\necho preflight-passed'
+        # bcmath first: the matcher exits on its first line while PHP still has lines to write.
+        loaded = ['bcmath', 'Core', *[name for name in self.REQUIRED if name != 'bcmath'], 'zlib']
+        result = self.run_strict(script, loaded)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('preflight-passed', result.stdout)
+        self.assertNotIn('Missing PHP extensions', result.stderr)
+        result = self.run_strict(script, [name for name in loaded if name not in ('json', 'fileinfo')])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Missing PHP extensions: json fileinfo', result.stderr)
+        self.assertNotIn('preflight-passed', result.stdout)
+
+    def test_phar_check_does_not_fail_on_a_pipe_closed_by_the_matcher(self):
+        script = installer_function('require_phar_for_composer') + 'require_phar_for_composer'
+        result = self.run_strict(script, ['phar', 'Core', 'ctype', 'mbstring', 'zlib'])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        result = self.run_strict(script, ['Core', 'ctype', 'mbstring', 'zlib'])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('no phar extension', result.stderr)
+
+
 if __name__ == '__main__':
     unittest.main()
