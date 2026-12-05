@@ -187,7 +187,9 @@ detect_fpm() {
 # Only the Composer this installer fetches needs phar in PHP_BIN; one already on PATH runs however its owner set it up
 # (a node may drop the extension from php.ini and load it only for Composer).
 require_phar_for_composer() {
-  "$PHP_BIN" -m | grep -qix phar \
+  local php_modules
+  php_modules="$("$PHP_BIN" -m)"
+  grep -qix phar <<<"$php_modules" \
     || die "Composer is not installed and this PHP has no phar extension, which Composer needs. Install Composer or enable phar."
 }
 
@@ -321,8 +323,9 @@ PHP_VER="$("$PHP_BIN" -r 'echo PHP_VERSION;')"
 ok "PHP $PHP_VER"
 
 MISSING_EXT=""
+php_modules="$("$PHP_BIN" -m)"
 for ext in pdo_mysql mbstring openssl tokenizer xml ctype json bcmath fileinfo; do
-  "$PHP_BIN" -m | grep -qix "$ext" || MISSING_EXT="$MISSING_EXT $ext"
+  grep -qix "$ext" <<<"$php_modules" || MISSING_EXT="$MISSING_EXT $ext"
 done
 [ -z "$MISSING_EXT" ] || die "Missing PHP extensions:$MISSING_EXT"
 ok "Required PHP extensions present"
