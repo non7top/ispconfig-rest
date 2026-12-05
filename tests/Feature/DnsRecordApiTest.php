@@ -415,6 +415,122 @@ class DnsRecordApiTest extends TestCase
             ->assertJsonPath('meta.public_key', 'MIIBIjANBg');
     }
 
+    public function test_txt_accepts_spf_dkim_dmarc_payloads_and_preserves_whitespace(): void
+    {
+        $cases = [
+            ['name' => '@', 'data' => 'v=spf1 redirect=_spf.example.invalid'],
+            ['name' => '_dmarc', 'data' => 'v=DMARC1; p=reject; fo=1'],
+            ['name' => 'sel._domainkey', 'data' => 'v=DKIM1; t=s; p=MIIBIjANBg'],
+            ['name' => 'trailing', 'data' => 'value with trailing space '],
+            ['name' => 'leading', 'data' => ' leading space'],
+        ];
+
+        foreach ($cases as $case) {
+            $response = $this->postJson('/api/v1/dns/records', [
+                'zone' => $this->zoneId,
+                'name' => $case['name'],
+                'type' => 'TXT',
+                'data' => $case['data'],
+            ], $this->authHeaders())->assertStatus(201);
+
+            $this->assertSame($case['data'], $response->json('data'));
+            $this->assertDatabaseHas('dns_rr', [
+                'id' => $response->json('id'),
+                'type' => 'TXT',
+                'data' => $case['data'],
+            ]);
+        }
+
+        // Whitespace-only TXT data is still rejected by required validation.
+        $this->postJson('/api/v1/dns/records', [
+            'zone' => $this->zoneId,
+            'name' => 'blank',
+            'type' => 'TXT',
+            'data' => ' ',
+        ], $this->authHeaders())
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('data');
+
+        // Updating TXT data preserves trailing space.
+        $trailingId = (int) DB::table('dns_rr')->where('name', 'trailing')->value('id');
+        $this->putJson('/api/v1/dns/records/'.$trailingId, ['data' => 'updated '], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('data', 'updated ');
+
+        // Non-TXT types still trim leading/trailing whitespace.
+        $this->postJson('/api/v1/dns/records', [
+            'zone' => $this->zoneId,
+            'name' => ' trimmed ',
+            'type' => 'A',
+            'data' => ' 192.0.2.55 ',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('name', 'trimmed')
+            ->assertJsonPath('data', '192.0.2.55');
+    }
+
+    public function test_spf_and_dmarc_accept_raw_data_on_create_and_update(): void
+    {
+        $spfResponse = $this->postJson('/api/v1/dns/records', [
+            'zone' => $this->zoneId,
+            'name' => '@',
+            'type' => 'SPF',
+            'data' => 'v=spf1 exists:%{i}._spf.example.invalid redirect=_spf.example.invalid ',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('type', 'TXT')
+            ->assertJsonPath('meta.type', 'SPF');
+
+        $this->assertSame(
+            'v=spf1 exists:%{i}._spf.example.invalid redirect=_spf.example.invalid ',
+            $spfResponse->json('data')
+        );
+
+        $spfId = (int) $spfResponse->json('id');
+
+        // Meta-free update keeps the raw redirect= payload untouched.
+        $this->putJson('/api/v1/dns/records/'.$spfId, ['active' => false], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('data', 'v=spf1 exists:%{i}._spf.example.invalid redirect=_spf.example.invalid ');
+
+        // Updating raw data on an SPF record stores the new payload verbatim.
+        $this->putJson('/api/v1/dns/records/'.$spfId, [
+            'data' => 'v=spf1 +all',
+            'active' => true,
+        ], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('data', 'v=spf1 +all');
+
+        // Structured update still composes when data is not submitted.
+        $this->putJson('/api/v1/dns/records/'.$spfId, [
+            'allow_mx' => true,
+            'policy' => 'fail',
+        ], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('data', 'v=spf1 mx -all');
+
+        // DMARC with raw data (requires active DKIM + active SPF in the zone).
+        $this->seedRecord(['name' => 'default._domainkey.example.com.', 'type' => 'TXT', 'data' => 'v=DKIM1; t=s; p=MIIBIjANBg']);
+
+        $dmarcId = (int) $this->postJson('/api/v1/dns/records', [
+            'zone' => $this->zoneId,
+            'name' => '@',
+            'type' => 'DMARC',
+            'data' => 'v=DMARC1; p=reject; fo=1',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('type', 'TXT')
+            ->assertJsonPath('name', '_dmarc.example.com.')
+            ->assertJsonPath('data', 'v=DMARC1; p=reject; fo=1')
+            ->json('id');
+
+        $this->putJson('/api/v1/dns/records/'.$dmarcId, [
+            'data' => 'v=DMARC1; p=quarantine; ri=3600',
+        ], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('data', 'v=DMARC1; p=quarantine; ri=3600');
+    }
+
     // ------------------------------------------------------------------
     // G03: NAPTR pref round-trips
     // ------------------------------------------------------------------
@@ -460,7 +576,9 @@ class DnsRecordApiTest extends TestCase
             'A with malformed address' => [$base + ['type' => 'A', 'data' => 'not-an-ip'], 'data'],
             'AAAA with v4 address' => [$base + ['type' => 'AAAA', 'data' => '192.0.2.1'], 'data'],
             'CAA issue without ca_issuer' => [$base + ['type' => 'CAA', 'caa_type' => 'issue'], 'ca_issuer'],
-            'TXT carrying SPF payload' => [$base + ['type' => 'TXT', 'data' => 'v=spf1 mx ~all'], 'data'],
+            'TXT with empty data' => [$base + ['type' => 'TXT', 'data' => ''], 'data'],
+            'SPF with data and structured policy' => [$base + ['type' => 'SPF', 'data' => 'v=spf1 -all', 'policy' => 'fail'], 'data'],
+            'DMARC with data and structured policy' => [$base + ['type' => 'DMARC', 'data' => 'v=DMARC1; p=reject', 'policy' => 'reject'], 'data'],
             'unknown type' => [$base + ['type' => 'BOGUS', 'data' => 'x'], 'type'],
             'nonexistent zone' => [['zone' => 999, 'name' => 'www', 'type' => 'A', 'data' => '192.0.2.1'], 'zone'],
             'SRV without port' => [$base + ['type' => 'SRV', 'hostname' => 'sip.example.com', 'weight' => 1], 'port'],

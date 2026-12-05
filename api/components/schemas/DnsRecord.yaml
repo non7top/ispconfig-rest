@@ -10,9 +10,10 @@ description: |
   structured record types the API accepts human-friendly meta fields at the
   top level of the request instead of a hand-assembled `data` string; the
   server composes `aux`/`data` from them (quoting, trailing dots, `v=spf1` /
-  `v=DMARC1` text assembly). Every read response additionally contains a
-  computed read-only `meta` object with the same fields decomposed from
-  `aux`/`data`.
+  `v=DMARC1` text assembly). For `SPF` and `DMARC`, callers may supply raw
+  `data` instead of the structured fields (mutually exclusive). Every read
+  response additionally contains a computed read-only `meta` object with the
+  same fields decomposed from `aux`/`data`.
 
   | Type | Request fields |
   |------|----------------|
@@ -26,8 +27,8 @@ description: |
   | SSHFP | `algorithm`, `hash_type`, `hash` |
   | CAA | `caa_flag`, `caa_type`, `ca_issuer` (issue/issuewild) or `additional` (iodef) |
   | HINFO | `cpu`, `os` |
-  | SPF | `allow_mx`, `allow_a`, `ipv4_address`, `ipv6_address`, `hostname`, `include`, `policy` |
-  | DMARC | `policy`, `pct`, `rua`, `ruf`, `sp`, `adkim`, `aspf` |
+  | SPF | `data` (raw record text), or structured `allow_mx`, `allow_a`, `ipv4_address`, `ipv6_address`, `hostname`, `include`, `policy` |
+  | DMARC | `data` (raw record text), or structured `policy`, `pct`, `rua`, `ruf`, `sp`, `adkim`, `aspf` |
   | NAPTR | `order`, `pref`, `naptr_flag`, `service`, `regexp`, `replacement` |
   | DS | `key_tag`, `algorithm`, `digest_type`, `digest` |
 required:
@@ -130,7 +131,7 @@ properties:
       `A, AAAA, ALIAS, CNAME, DNAME, CAA, DS, HINFO, LOC, MX, NAPTR, NS, PTR,
       RP, SRV, SSHFP, TXT, TLSA, DNSKEY`. The friendly types `SPF`, `DKIM`
       and `DMARC` are accepted by the API but are stored as `TXT` rows
-      (legacy ISPConfig parity — the server composes the TXT `data` and
+      (legacy ISPConfig parity - the server composes the TXT `data` and
       persists `type=TXT`). Reads classify stored TXT data beginning with
       `v=spf1` / `v=DMARC1` back as SPF / DMARC in the computed `meta`
       object.
@@ -157,8 +158,8 @@ properties:
       - TLSA: "cert_usage selector matching_type hash" (composed)
       - DS: "key_tag algorithm digest_type digest" (composed)
       - HINFO: '"cpu" "os"' (composed)
-      - SPF: "v=spf1 ..." (composed, stored as TXT)
-      - DMARC: "v=DMARC1; ..." (composed, stored as TXT)
+      - SPF: "v=spf1 ..." (raw `data` or composed, stored as TXT)
+      - DMARC: "v=DMARC1; ..." (raw `data` or composed, stored as TXT)
       - NAPTR: 'pref "flags" "service" "regexp" replacement.' (composed; `aux` holds the order)
     x-db-field: data
     example: "192.0.2.1"
