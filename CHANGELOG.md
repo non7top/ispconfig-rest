@@ -5,6 +5,13 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.5.0-fork.7] - 2026-12-05
+
+### Fixed
+
+- `dns/soa` (`DnsSoaRequest` and `DnsSoa.yaml`) now accepts IDN zones in both Unicode and ACE (`xn--`) forms, double-hyphen labels, and classless reverse zones (`/`), and replaces `@` with `.` in `mbox` before running `idn_to_ascii()`. The zone wizard (`dns/soa/from-template`) also accepts hyphenated TLDs on `ns1`/`ns2`.
+- `dns/records` `TXT` records now accept SPF, DKIM, and DMARC payloads verbatim (`plainTxtRule()` removed) and preserve leading and trailing whitespace on `TXT`, `SPF`, `DKIM`, and `DMARC` `data` (while rejecting empty strings). `SPF` and `DMARC` records also accept raw `data` directly as an alternative to the structured meta fields.
+
 ## [1.5.0-fork.6] - 2026-12-05
 
 Includes everything in 1.5.0-fork.4 and 1.5.0-fork.5. The fork.5 tag was cut from the main line before the fork.4
