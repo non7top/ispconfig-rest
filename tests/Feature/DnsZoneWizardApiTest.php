@@ -11,7 +11,7 @@ use Tests\Support\TenantSchema;
 use Tests\TestCase;
 
 /**
- * Spec 029 — the DNS zone wizard for scoped keys.
+ * Spec 029 - the DNS zone wizard for scoped keys.
  *
  * Legacy (ISPConfig 3.3.1p1): dns/dns_wizard.php lists every template with
  * visible = 'Y' to every user (no getAuthSQL), and
@@ -91,7 +91,7 @@ class DnsZoneWizardApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US2 — the customer can see the templates offered to it
+    // US2 - the customer can see the templates offered to it
     // ------------------------------------------------------------------
 
     public function test_visible_templates_are_listed_to_every_key(): void
@@ -161,7 +161,7 @@ class DnsZoneWizardApiTest extends TestCase
 
     /**
      * Guard for spec 011: the administrator management resource keeps its
-     * row-level scoping — this feature must not widen it.
+     * row-level scoping - this feature must not widen it.
      */
     public function test_template_management_resource_stays_row_scoped(): void
     {
@@ -180,7 +180,7 @@ class DnsZoneWizardApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US1 — a customer creates a complete zone in one step
+    // US1 - a customer creates a complete zone in one step
     // ------------------------------------------------------------------
 
     /**
@@ -385,7 +385,7 @@ class DnsZoneWizardApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US3 — the record cap cannot be bypassed through the wizard
+    // US3 - the record cap cannot be bypassed through the wizard
     // ------------------------------------------------------------------
 
     protected const LIMIT_REACHED = 'https://github.com/FELDSAM-INC/ispconfig-rest/blob/main/docs/problems.md#limit-reached';
@@ -476,7 +476,7 @@ class DnsZoneWizardApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US4 — optional DKIM and DNSSEC, as in the panel
+    // US4 - optional DKIM and DNSSEC, as in the panel
     // ------------------------------------------------------------------
 
     /**
@@ -570,7 +570,7 @@ class DnsZoneWizardApiTest extends TestCase
     public function test_dnssec_flag_requests_signing(): void
     {
         // The shipped template sets dnssec_wanted=N; the customer's choice
-        // must win (spec 029 deviation 7 — legacy's injection is overwritten).
+        // must win (spec 029 deviation 7 - legacy's injection is overwritten).
         $this->postJson('/api/v1/dns/soa/from-template', $this->wizardPayload(['dnssec' => true]), $this->tenantHeaders('clientA'))
             ->assertCreated()
             ->assertJsonPath('dnssec_wanted', true);
@@ -611,5 +611,22 @@ class DnsZoneWizardApiTest extends TestCase
         ]), $this->tenantHeaders('clientA'))->assertCreated()->json('id');
 
         $this->assertSame('2001:db8::10', DB::table('dns_rr')->where('zone', $zoneId)->where('type', 'AAAA')->value('data'));
+    }
+
+    public function test_wizard_accepts_idn_domain_and_nameservers(): void
+    {
+        $zoneId = (int) $this->postJson('/api/v1/dns/soa/from-template', $this->wizardPayload([
+            'domain' => 'пример.рф',
+            'ns1' => 'ns1.пример.рф',
+            'ns2' => 'ns2.xn--e1afmkfd.xn--p1ai',
+            'email' => 'hostmaster@пример.рф',
+        ]), $this->tenantHeaders('clientA'))
+            ->assertCreated()
+            ->assertJsonPath('origin', 'xn--e1afmkfd.xn--p1ai.')
+            ->assertJsonPath('ns', 'ns1.xn--e1afmkfd.xn--p1ai.')
+            ->assertJsonPath('mbox', 'hostmaster.xn--e1afmkfd.xn--p1ai.')
+            ->json('id');
+
+        $this->assertSame('xn--e1afmkfd.xn--p1ai.', DB::table('dns_soa')->where('id', $zoneId)->value('origin'));
     }
 }

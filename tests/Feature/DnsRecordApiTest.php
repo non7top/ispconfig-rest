@@ -282,6 +282,50 @@ class DnsRecordApiTest extends TestCase
             ->assertJsonPath('name', 'example.com.');
     }
 
+    public function test_create_records_in_idn_zone_with_punycode_names(): void
+    {
+        $idnZoneId = (int) DB::table('dns_soa')->insertGetId([
+            'sys_userid' => 1,
+            'sys_groupid' => 5,
+            'sys_perm_user' => 'riud',
+            'sys_perm_group' => 'riud',
+            'sys_perm_other' => '',
+            'server_id' => 1,
+            'origin' => 'xn--e1afmkfd.xn--p1ai.',
+            'ns' => 'ns1.xn--e1afmkfd.xn--p1ai.',
+            'mbox' => 'admin.xn--e1afmkfd.xn--p1ai.',
+            'serial' => 2024010101,
+            'active' => 'Y',
+        ], 'id');
+
+        $this->postJson('/api/v1/dns/records', [
+            'zone' => $idnZoneId,
+            'name' => '@',
+            'type' => 'A',
+            'data' => '192.0.2.1',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('name', 'xn--e1afmkfd.xn--p1ai.');
+
+        $this->postJson('/api/v1/dns/records', [
+            'zone' => $idnZoneId,
+            'name' => 'xn--80a1acny.xn--e1afmkfd.xn--p1ai.',
+            'type' => 'A',
+            'data' => '192.0.2.2',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('name', 'xn--80a1acny.xn--e1afmkfd.xn--p1ai.');
+
+        $this->postJson('/api/v1/dns/records', [
+            'zone' => $idnZoneId,
+            'name' => '*',
+            'type' => 'TXT',
+            'data' => 'wildcard',
+        ], $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('name', '*.xn--e1afmkfd.xn--p1ai.');
+    }
+
     // ------------------------------------------------------------------
     // G02: SPF/DKIM/DMARC are stored as TXT rows
     // ------------------------------------------------------------------
@@ -300,7 +344,7 @@ class DnsRecordApiTest extends TestCase
 
         $id = $response->json('id');
 
-        // Stored as a TXT row (the dns_rr.type enum has no SPF member) —
+        // Stored as a TXT row (the dns_rr.type enum has no SPF member) -
         // the pre-fix code emitted an unstorable type value.
         $this->assertDatabaseHas('dns_rr', [
             'id' => $id,
@@ -469,7 +513,7 @@ class DnsRecordApiTest extends TestCase
     {
         $id = $this->seedRecord(['name' => 'mail', 'type' => 'MX', 'data' => 'mail.example.com.', 'aux' => 10]);
 
-        // Partial update: only the priority — the hostname must survive.
+        // Partial update: only the priority - the hostname must survive.
         $this->putJson('/api/v1/dns/records/'.$id, ['priority' => 20], $this->authHeaders())
             ->assertOk()
             ->assertJsonPath('aux', 20)

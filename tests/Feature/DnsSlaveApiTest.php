@@ -207,6 +207,17 @@ class DnsSlaveApiTest extends TestCase
         $this->assertNull($data['old']['origin']);
     }
 
+    public function test_create_accepts_idn_origins(): void
+    {
+        $this->postJson('/api/v1/dns/slaves', $this->validPayload(['origin' => 'xn--e1afmkfd.xn--p1ai']), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', 'xn--e1afmkfd.xn--p1ai.');
+
+        $this->postJson('/api/v1/dns/slaves', $this->validPayload(['origin' => 'пример2.рф']), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', 'xn--2-itbiqngd.xn--p1ai.');
+    }
+
     public function test_create_with_client_id_assigns_owning_group(): void
     {
         // Admin creating for a client: sys_groupid becomes the client's group,
