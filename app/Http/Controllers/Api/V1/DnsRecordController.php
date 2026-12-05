@@ -35,7 +35,7 @@ class DnsRecordController extends Controller
     use HandlesListQuery;
 
     /**
-     * The dns_rr.type DB enum — the valid values for the `type` list filter
+     * The dns_rr.type DB enum - the valid values for the `type` list filter
      * (records.yaml; SPF/DKIM/DMARC rows are stored and filtered as TXT).
      *
      * @var array<int, string>
@@ -51,7 +51,7 @@ class DnsRecordController extends Controller
     ) {}
 
     /**
-     * GET /dns/records — filtered, sorted, paginated list; every row
+     * GET /dns/records - filtered, sorted, paginated list; every row
      * carries the computed `meta` object.
      */
     public function index(Request $request): JsonResponse
@@ -96,7 +96,7 @@ class DnsRecordController extends Controller
     }
 
     /**
-     * GET /dns/records/{id} — implicit binding 404s as problem+json.
+     * GET /dns/records/{id} - implicit binding 404s as problem+json.
      */
     public function show(DnsRecord $dnsRecord): JsonResponse
     {
@@ -104,7 +104,7 @@ class DnsRecordController extends Controller
     }
 
     /**
-     * POST /dns/records — 201 with the created record; datalog action 'i'
+     * POST /dns/records - 201 with the created record; datalog action 'i'
      * for dns_rr plus a 'u' for the parent zone's serial bump.
      */
     public function store(StoreDnsRecordRequest $request): JsonResponse
@@ -147,7 +147,7 @@ class DnsRecordController extends Controller
     }
 
     /**
-     * PUT /dns/records/{id} — 200 with the updated record.
+     * PUT /dns/records/{id} - 200 with the updated record.
      *
      * Partial updates: structured types are re-composed from the stored
      * record's decomposed meta merged with the request. Effective changes
@@ -188,7 +188,7 @@ class DnsRecordController extends Controller
         if (in_array($type, DnsRecordMetaService::STRUCTURED_TYPES, true)) {
             $submittedMeta = array_intersect_key($payload, array_flip(DnsRecordMetaService::metaFieldsFor($type)));
 
-            if ($submittedMeta === [] && ! isset($payload['type'])) {
+            if ($submittedMeta === [] && ! isset($payload['data']) && ! isset($payload['type'])) {
                 $storage = [
                     'type' => (string) ($stored['type'] ?? $type),
                     'aux' => (int) ($stored['aux'] ?? 0),
@@ -196,12 +196,18 @@ class DnsRecordController extends Controller
                 ];
 
                 // Legacy dns_dmarc_edit.php forces the record name on every
-                // save — kept even when the recompose is skipped.
+                // save - kept even when the recompose is skipped.
                 if ($type === 'DMARC') {
                     $storage['name'] = '_dmarc.'.($zoneAttributes['origin'] ?? '');
                 }
             } else {
-                $base = array_merge($base, $this->meta->meta($stored));
+                // Keep stored data out of $base so compose() treats `data` as
+                // raw input only when the request itself submitted it.
+                $base = ['aux' => (int) ($stored['aux'] ?? 0)];
+
+                if (! isset($payload['data'])) {
+                    $base = array_merge($base, $this->meta->meta($stored));
+                }
             }
         }
 
@@ -242,7 +248,7 @@ class DnsRecordController extends Controller
                 $this->serial->bumpZoneSerial($newZoneId);
 
                 if ($newZoneId !== $oldZoneId) {
-                    // Both zones changed content — notify both serials.
+                    // Both zones changed content - notify both serials.
                     $this->serial->bumpZoneSerial($oldZoneId);
                 }
             });
@@ -252,7 +258,7 @@ class DnsRecordController extends Controller
     }
 
     /**
-     * DELETE /dns/records/{id} — 204; datalog action 'd' for dns_rr plus a
+     * DELETE /dns/records/{id} - 204; datalog action 'd' for dns_rr plus a
      * 'u' for the parent zone's serial bump (legacy dns_rr_del.php).
      */
     public function destroy(DnsRecord $dnsRecord): Response

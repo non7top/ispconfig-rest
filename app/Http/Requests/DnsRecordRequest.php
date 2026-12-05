@@ -17,7 +17,7 @@ use Illuminate\Validation\Validator;
  * per-type forms (source_code/interface/web/dns/form/dns_<type>.tform.php)
  * and dns_edit_base.php::onSubmit():
  *
- *  - `type` is upper-cased; the accepted set is the contract enum — the
+ *  - `type` is upper-cased; the accepted set is the contract enum - the
  *    dns_rr.type DB enum plus the friendly types SPF/DKIM/DMARC that are
  *    stored as TXT rows;
  *  - a `name` of '@' is replaced with the zone origin and '*' with
@@ -26,12 +26,12 @@ use Illuminate\Validation\Validator;
  *  - per-type name/data regexes are taken verbatim from the tform files;
  *  - structured types validate their top-level meta fields instead of
  *    `data` (aux/data are composed server-side by DnsRecordMetaService);
- *  - the P1 BIND-safety rules (spec 013 — DS/TLSA/SSHFP hex lengths, DNSKEY
+ *  - the P1 BIND-safety rules (spec 013 - DS/TLSA/SSHFP hex lengths, DNSKEY
  *    structure, NAPTR regexp grammar, quote/CR-LF bans, LOC grammar) come
  *    from the ValidatesDnsRdata trait and attach per submitted field, so
  *    partial updates never re-validate untouched stored values (FR-012);
  *  - zone-level checks (CNAME conflict/apex/target, A/AAAA/ALIAS/CAA
- *    duplicates, DMARC prerequisites — legacy dns_edit_base.php
+ *    duplicates, DMARC prerequisites - legacy dns_edit_base.php
  *    checkDuplicate and per-type overrides) live in zoneLevelChecks() and
  *    are wired through after() by the Store/Update subclasses.
  */
@@ -97,25 +97,34 @@ abstract class DnsRecordRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $input = [];
+        $rawType = $this->input('type');
+        $effectiveType = is_string($rawType) && trim($rawType) !== ''
+            ? strtoupper(trim($rawType))
+            : $this->effectiveType();
 
-        if ($this->has('type') && is_string($this->input('type'))) {
-            $input['type'] = strtoupper(trim($this->input('type')));
+        $preserveRawData = in_array($effectiveType, ['TXT', 'DKIM', 'SPF', 'DMARC'], true);
+
+        $input = $this->normalizeRecordWhitespace($this->all(), $preserveRawData);
+
+        if (isset($input['type']) && is_string($input['type'])) {
+            $input['type'] = strtoupper($input['type']);
         }
 
+        $name = $input['name'] ?? null;
+
         // Legacy onSubmit: '@' -> origin, '*' -> '*.<origin>'.
-        if (in_array($this->input('name'), ['@', '*'], true)) {
+        if (in_array($name, ['@', '*'], true)) {
             $origin = app(IspContext::class)->authScope()
                 ->applyReadPredicate(DB::table('dns_soa')->where('id', (int) $this->effectiveZoneId()), 'r')
                 ->value('origin');
 
             if ($origin !== null) {
-                $input['name'] = $this->input('name') === '@' ? $origin : '*.'.$origin;
+                $input['name'] = $name === '@' ? $origin : '*.'.$origin;
             }
         }
 
         // Legacy dns_cname_edit.php:67-70: CNAME data '@' -> zone origin.
-        if ($this->input('data') === '@' && $this->effectiveType() === 'CNAME') {
+        if (($input['data'] ?? null) === '@' && $effectiveType === 'CNAME') {
             $origin = app(IspContext::class)->authScope()
                 ->applyReadPredicate(DB::table('dns_soa')->where('id', (int) $this->effectiveZoneId()), 'r')
                 ->value('origin');
@@ -126,14 +135,14 @@ abstract class DnsRecordRequest extends FormRequest
         }
 
         foreach (['active', 'allow_mx', 'allow_a'] as $flag) {
-            if ($this->has($flag) && is_string($this->input($flag))) {
-                $value = filter_var($this->input($flag), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if (array_key_exists($flag, $input) && is_string($input[$flag])) {
+                $value = filter_var($input[$flag], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
 
                 if ($value === null) {
-                    $value = match (strtolower($this->input($flag))) {
+                    $value = match (strtolower($input[$flag])) {
                         'y' => true,
                         'n' => false,
-                        default => $this->input($flag),
+                        default => $input[$flag],
                     };
                 }
 
@@ -144,6 +153,39 @@ abstract class DnsRecordRequest extends FormRequest
         if ($input !== []) {
             $this->merge($input);
         }
+    }
+
+    /**
+     * Replicate Laravel's TrimStrings + ConvertEmptyStringsToNull while keeping
+     * leading/trailing spaces intact on TXT-like `data`.
+     *
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    protected function normalizeRecordWhitespace(array $values, bool $preserveRawData): array
+    {
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $values[$key] = $this->normalizeRecordWhitespace($value, false);
+
+                continue;
+            }
+
+            if (! is_string($value)) {
+                continue;
+            }
+
+            if ($preserveRawData && $key === 'data') {
+                $values[$key] = $value === '' ? null : $value;
+
+                continue;
+            }
+
+            $trimmed = trim($value);
+            $values[$key] = $trimmed === '' ? null : $trimmed;
+        }
+
+        return $values;
     }
 
     /**
@@ -224,16 +266,16 @@ abstract class DnsRecordRequest extends FormRequest
             'ALIAS', 'NS', 'PTR' => ['data' => [$req, 'string', 'regex:/^[a-zA-Z0-9\.\-]{1,256}$/']],
             'CNAME', 'DNAME' => ['data' => [$req, 'string', 'regex:/^[a-zA-Z0-9\.\-\_]{1,255}$/']],
             // FR-008: the BIND template wraps TXT data in literal quotes
-            // (bind_pri.domain.master:63) — validate the post-strip value
+            // (bind_pri.domain.master:63) - validate the post-strip value
             // (compose strips one accidental wrapping pair, legacy parity).
-            'TXT' => ['data' => [$req, 'string', 'max:65535', $this->plainTxtRule(),
+            'TXT' => ['data' => [$req, 'string', 'max:65535',
                 $this->noZoneBreakingCharsRule(normalize: fn (string $value): string => app(DnsRecordMetaService::class)->stripAccidentalQuotes($value)),
             ]],
             // FR-008: DKIM data is stored verbatim (compose() does not
             // strip), so quotes are rejected outright.
             'DKIM' => ['data' => [$req, 'string', 'max:65535', $this->noZoneBreakingCharsRule()]],
             // FR-010: BIND loc_29.c refuses malformed LOC (legacy validator
-            // is commented out — dns_loc.tform.php:113-118).
+            // is commented out - dns_loc.tform.php:113-118).
             'LOC' => ['data' => [$req, 'string', 'max:255', $this->locRule()]],
             // FR-005: no legacy form exists for DNSKEY; structure + base64
             // per RFC 4034 §2.
@@ -245,7 +287,7 @@ abstract class DnsRecordRequest extends FormRequest
             ],
             'SRV' => [
                 // FR-018: legacy target regex (dns_srv_edit.php:88) allows
-                // up to 255 chars — the earlier 64-char cap was our bug.
+                // up to 255 chars - the earlier 64-char cap was our bug.
                 'hostname' => [$req, 'string', 'max:255', 'regex:/^[a-zA-Z0-9\.\-\_]{1,255}$/'],
                 'priority' => ['sometimes', 'integer', 'between:0,65535'],
                 'weight' => [$req, 'integer', 'between:0,65535'],
@@ -267,7 +309,7 @@ abstract class DnsRecordRequest extends FormRequest
             ],
             // FR-004: hash must be hex; hash_type 1 => 40, 2 => 64 chars
             // (RFC 4255 §3.1.2, RFC 6594 §4). hash_type restricted to 1/2
-            // (owner decision NC-1 — type 0 has no deterministic length).
+            // (owner decision NC-1 - type 0 has no deterministic length).
             // Legacy is NOTEMPTY-only ('fingerprinthash' incident).
             'SSHFP' => [
                 'algorithm' => [$req, 'integer', 'between:0,4'],
@@ -279,7 +321,7 @@ abstract class DnsRecordRequest extends FormRequest
                 )],
             ],
             // FR-009: CAA values are quoted verbatim by quote() and emitted
-            // raw by the zone template — quotes/backslashes/newlines break
+            // raw by the zone template - quotes/backslashes/newlines break
             // the zone; issuer/iodef shapes per RFC 8659 §4.5-4.7.
             'CAA' => [
                 'caa_flag' => ['sometimes', 'integer', 'between:0,255'],
@@ -303,16 +345,26 @@ abstract class DnsRecordRequest extends FormRequest
                 'os' => [$req, 'string', 'max:255', $this->noZoneBreakingCharsRule(banBackslash: true)],
             ],
             'SPF' => [
+                'data' => [
+                    'sometimes', 'string', 'max:65535',
+                    'prohibits:allow_mx,allow_a,ipv4_address,ipv6_address,hostname,include,policy',
+                    $this->noZoneBreakingCharsRule(normalize: fn (string $value): string => app(DnsRecordMetaService::class)->stripAccidentalQuotes($value)),
+                ],
                 'allow_mx' => ['sometimes', 'boolean'],
                 'allow_a' => ['sometimes', 'boolean'],
                 'ipv4_address' => ['sometimes', 'nullable', 'string', $this->spfIpListRule(FILTER_FLAG_IPV4)],
                 'ipv6_address' => ['sometimes', 'nullable', 'string', $this->spfIpListRule(FILTER_FLAG_IPV6)],
                 'hostname' => ['sometimes', 'nullable', 'string', $this->tokenListRule('/^[a-zA-Z0-9\.\-\*]{1,64}$/', 'hostname')],
                 'include' => ['sometimes', 'nullable', 'string', $this->tokenListRule('/^[_a-zA-Z0-9\.\-\*]{1,64}$/', 'domain')],
-                'policy' => [$req, 'string', 'in:fail,softfail,neutral'],
+                'policy' => [$strict ? 'required_without:data' : 'sometimes', 'string', 'in:fail,softfail,neutral'],
             ],
             'DMARC' => [
-                'policy' => [$req, 'string', 'in:none,quarantine,reject'],
+                'data' => [
+                    'sometimes', 'string', 'max:65535',
+                    'prohibits:policy,pct,rua,ruf,sp,adkim,aspf',
+                    $this->noZoneBreakingCharsRule(normalize: fn (string $value): string => app(DnsRecordMetaService::class)->stripAccidentalQuotes($value)),
+                ],
+                'policy' => [$strict ? 'required_without:data' : 'sometimes', 'string', 'in:none,quarantine,reject'],
                 'pct' => ['sometimes', 'integer', 'between:0,100'],
                 'rua' => ['sometimes', 'nullable', 'string', 'max:255', $this->mailtoListRule()],
                 'ruf' => ['sometimes', 'nullable', 'string', 'max:255', $this->mailtoListRule()],
@@ -345,7 +397,7 @@ abstract class DnsRecordRequest extends FormRequest
             // 4 => 96 chars (RFC 4034 §5.1.4, RFC 4509, RFC 6605).
             // digest_type restricted to 1/2/4 (owner decision NC-1; BIND
             // >= 9.16 rejects GOST). Legacy regex accepted any tail
-            // (dns_ds.tform.php:105 TODO — base64-digest incident).
+            // (dns_ds.tform.php:105 TODO - base64-digest incident).
             'DS' => [
                 'key_tag' => [$req, 'integer', 'between:0,65535'],
                 'algorithm' => [$req, 'integer', 'between:0,255'],
@@ -389,7 +441,7 @@ abstract class DnsRecordRequest extends FormRequest
      * The effective value of a type-specific meta field for cross-field
      * rules on partial updates: the submitted value when present, else the
      * stored record's decomposed meta (submitting only `digest_type=2`
-     * against a stored 40-char digest must 422 — spec 013 plan).
+     * against a stored 40-char digest must 422 - spec 013 plan).
      */
     protected function effectiveMetaValue(string $field): mixed
     {
@@ -412,7 +464,7 @@ abstract class DnsRecordRequest extends FormRequest
      * Cross-field companion to hexRule(): submitting only the *type* field
      * (digest_type/matching_type/hash_type) must still be checked against
      * the effective hash length. Skipped when the hash field is submitted
-     * too — its own hexRule() then reports the mismatch.
+     * too - its own hexRule() then reports the mismatch.
      *
      * @param  array<int, int>  $lengthByType
      */
@@ -472,7 +524,7 @@ abstract class DnsRecordRequest extends FormRequest
 
     /**
      * CAA iodef contact: a mailto:, http:// or https:// URL (RFC 8659
-     * §4.7). Only enforced when the effective caa_type is iodef — for
+     * §4.7). Only enforced when the effective caa_type is iodef - for
      * issue/issuewild the `additional` value is not composed into data.
      */
     protected function caaIodefUrlRule(): Closure
@@ -501,7 +553,7 @@ abstract class DnsRecordRequest extends FormRequest
     }
 
     // ------------------------------------------------------------------
-    // Zone-level checks (spec 013 US3 — legacy dns_edit_base.php
+    // Zone-level checks (spec 013 US3 - legacy dns_edit_base.php
     // checkDuplicate() and the per-type overrides, ported verbatim:
     // zone-scoped, self-excluded, NO active predicate)
     // ------------------------------------------------------------------
@@ -509,7 +561,7 @@ abstract class DnsRecordRequest extends FormRequest
     /**
      * Dispatch the per-type zone-level checks. Wired through after() by
      * StoreDnsRecordRequest (always) and UpdateDnsRecordRequest (only when
-     * name/type/zone/data-affecting fields are submitted — FR-012).
+     * name/type/zone/data-affecting fields are submitted - FR-012).
      */
     protected function zoneLevelChecks(Validator $validator): void
     {
@@ -592,7 +644,7 @@ abstract class DnsRecordRequest extends FormRequest
      * dns_rr rows at the same node using legacy's three name spellings
      * (dns_edit_base.php:46: as-sent, '.<origin>' stripped, '.<origin>'
      * appended), zone-scoped, excluding the record itself, ignoring
-     * `active` (an inactive CNAME still blocks — legacy parity).
+     * `active` (an inactive CNAME still blocks - legacy parity).
      */
     protected function recordsAtName(int $zoneId, string $origin, string $name, int $excludeId): Builder
     {
@@ -625,7 +677,7 @@ abstract class DnsRecordRequest extends FormRequest
             ->exists();
 
         if ($conflict) {
-            $validator->errors()->add('name', 'A CNAME record already exists for this name in the zone — no other data is allowed at a CNAME node (RFC 1034).');
+            $validator->errors()->add('name', 'A CNAME record already exists for this name in the zone - no other data is allowed at a CNAME node (RFC 1034).');
         }
     }
 
@@ -641,11 +693,11 @@ abstract class DnsRecordRequest extends FormRequest
         $hostname = trim($name);
 
         if ($hostname === '' || $hostname === '@' || $hostname === $origin || $hostname === rtrim($origin, '.')) {
-            $validator->errors()->add('name', 'A CNAME record cannot be placed at the zone apex (RFC 1912) — use an A/AAAA or ALIAS record instead.');
+            $validator->errors()->add('name', 'A CNAME record cannot be placed at the zone apex (RFC 1912) - use an A/AAAA or ALIAS record instead.');
         }
 
         if ($this->recordsAtName($zoneId, $origin, $name, $excludeId)->exists()) {
-            $validator->errors()->add('name', 'Another record already exists for this name in the zone — a CNAME cannot coexist with any other record (RFC 1034).');
+            $validator->errors()->add('name', 'Another record already exists for this name in the zone - a CNAME cannot coexist with any other record (RFC 1034).');
         }
 
         // Relative targets (no trailing dot) must name an existing record.
@@ -658,7 +710,7 @@ abstract class DnsRecordRequest extends FormRequest
                 ->exists();
 
             if (! $exists) {
-                $validator->errors()->add('data', 'The CNAME target does not exist in this zone — point to an existing record or use a fully qualified name ending with a dot.');
+                $validator->errors()->add('data', 'The CNAME target does not exist in this zone - point to an existing record or use a fully qualified name ending with a dot.');
             }
         }
     }
@@ -715,10 +767,10 @@ abstract class DnsRecordRequest extends FormRequest
      * CAA: the base CNAME check plus the legacy duplicate check
      * (dns_caa_edit.php:176-177, adopted per owner decision NC-2): an
      * identical CAA (same name + composed data). Ported zone-scoped and
-     * self-excluded — the API allows free-form CAA names (spec 002
+     * self-excluded - the API allows free-form CAA names (spec 002
      * deviation), so a global name match could cross zones; legacy's
      * `active` comparison is dropped (it compares against an undefined
-     * variable and never matches — an evident bug, not behavior to mirror).
+     * variable and never matches - an evident bug, not behavior to mirror).
      */
     protected function checkCaa(Validator $validator, int $zoneId, string $origin, string $name, int $excludeId): void
     {
@@ -840,29 +892,8 @@ abstract class DnsRecordRequest extends FormRequest
         if ($spfCount === 0) {
             $validator->errors()->add('zone', 'A DMARC record requires an active SPF record in the zone.');
         } elseif ($spfCount > 1) {
-            $validator->errors()->add('zone', 'The zone has more than one active SPF record — remove the duplicates before creating a DMARC record.');
+            $validator->errors()->add('zone', 'The zone has more than one active SPF record - remove the duplicates before creating a DMARC record.');
         }
-    }
-
-    /**
-     * Legacy dns_txt.tform.php: plain TXT data must not carry SPF/DKIM/DMARC
-     * payloads — those go through their dedicated types.
-     */
-    protected function plainTxtRule(): Closure
-    {
-        return function (string $attribute, mixed $value, Closure $fail): void {
-            if (! is_string($value)) {
-                return;
-            }
-
-            foreach (['v=DKIM' => 'DKIM', 'v=DMARC1; ' => 'DMARC', 'v=spf' => 'SPF'] as $needle => $friendly) {
-                if (str_contains($value, $needle)) {
-                    $fail("TXT records must not contain {$friendly} data — use the {$friendly} record type instead.");
-
-                    return;
-                }
-            }
-        };
     }
 
     /**

@@ -20,7 +20,7 @@ use Illuminate\Validation\Validator;
  *  - origin/ns/mbox are IDN-encoded, lowercased and dot-terminated;
  *    '@' in mbox is replaced with '.' (legacy SAVE filters + onSubmit);
  *  - xfer/also_notify have all whitespace stripped and are validated as
- *    comma-separated IPs (legacy validate_dns::validate_ip — 'any' is
+ *    comma-separated IPs (legacy validate_dns::validate_ip - 'any' is
  *    allowed for xfer, never for also_notify);
  *  - a same-named secondary zone on the same server is rejected
  *    (legacy onSubmit's dns_slave collision check);
@@ -51,6 +51,11 @@ abstract class DnsSoaRequest extends FormRequest
             if ($this->has($field) && is_string($this->input($field))) {
                 $value = trim($this->input($field));
 
+                // Replace '@' before IDN conversion so hostmaster@<idn> encodes only the domain labels.
+                if ($field === 'mbox' && str_contains($value, '@')) {
+                    $value = str_replace('@', '.', $value);
+                }
+
                 // Legacy IDNTOASCII + TOLOWER filters.
                 if ($value !== '' && function_exists('idn_to_ascii')) {
                     $ascii = idn_to_ascii($value);
@@ -60,11 +65,6 @@ abstract class DnsSoaRequest extends FormRequest
                 }
 
                 $value = strtolower($value);
-
-                // Legacy onSubmit: replace '@' in mbox with '.'.
-                if ($field === 'mbox' && str_contains($value, '@')) {
-                    $value = str_replace('@', '.', $value);
-                }
 
                 // Legacy onSubmit: origin, ns and mbox are dot-terminated.
                 if ($value !== '' && ! str_ends_with($value, '.')) {
@@ -105,13 +105,13 @@ abstract class DnsSoaRequest extends FormRequest
 
     /**
      * Legacy onSubmit: "Check if a secondary zone with the same name already
-     * exists" — a dns_slave row with the same origin + server refuses the
+     * exists" - a dns_slave row with the same origin + server refuses the
      * zone (422, distinct from the dns_soa origin UNIQUE which is a 409).
      */
     public function after(): array
     {
         return [
-            // Spec 033: update_acl is administrator-only — legacy
+            // Spec 033: update_acl is administrator-only - legacy
             // dns_soa.tform.php:344 removes the field from the form for
             // non-admins, so a posted value is silently ignored. The API
             // refuses instead, except when the submitted value equals the
@@ -132,7 +132,7 @@ abstract class DnsSoaRequest extends FormRequest
             },
             // Spec 033: renaming a zone needs an administrator or reseller key
             // (legacy dns_soa_edit.php::onBeforeUpdate restores the origin for
-            // a client user that has no clients of its own — has_clients()).
+            // a client user that has no clients of its own - has_clients()).
             function (Validator $validator): void {
                 $zone = $this->currentZone();
                 $scope = app(IspContext::class)->authScope();
@@ -232,7 +232,7 @@ abstract class DnsSoaRequest extends FormRequest
     }
 
     /**
-     * Legacy validate_dns::validate_ip — a (comma-separated) list of IPv4/
+     * Legacy validate_dns::validate_ip - a (comma-separated) list of IPv4/
      * IPv6 addresses with optional /prefix ranges; empty allowed here
      * because the columns are optional. 'any' is accepted except for
      * also_notify (legacy special case).
@@ -284,8 +284,9 @@ abstract class DnsSoaRequest extends FormRequest
     protected function commonRules(): array
     {
         return [
-            // Contract pattern (DnsSoa.yaml), validated after normalization.
-            'origin' => ['string', 'max:255', 'regex:/^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}\.?$/'],
+            // Legacy dns_soa.tform origin regex: allows ACE labels (`xn--`),
+            // hyphens/digits in TLDs, '/' (classless reverse zones), and an optional trailing dot.
+            'origin' => ['string', 'max:255', 'regex:/^[a-zA-Z0-9\.\-\/]{1,255}\.[a-zA-Z0-9\-]{2,63}[\.]{0,1}$/'],
             // Legacy dns_soa.tform ns regex (dot-terminated values pass).
             'ns' => ['string', 'max:255', 'regex:/^[a-zA-Z0-9\.\-]{1,255}$/'],
             // Legacy dns_soa.tform mbox regex (requires the trailing dot).

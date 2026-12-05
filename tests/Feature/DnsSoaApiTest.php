@@ -288,6 +288,46 @@ class DnsSoaApiTest extends TestCase
             ->assertJsonPath('active', false);
     }
 
+    public function test_create_and_update_accept_idn_and_double_hyphen_origins(): void
+    {
+        $this->postJson('/api/v1/dns/soa', $this->validPayload([
+            'origin' => 'xn--e1afmkfd.xn--p1ai',
+            'ns' => 'ns1.xn--e1afmkfd.xn--p1ai',
+            'mbox' => 'hostmaster@xn--e1afmkfd.xn--p1ai',
+        ]), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', 'xn--e1afmkfd.xn--p1ai.')
+            ->assertJsonPath('ns', 'ns1.xn--e1afmkfd.xn--p1ai.')
+            ->assertJsonPath('mbox', 'hostmaster.xn--e1afmkfd.xn--p1ai.');
+
+        $id = (int) $this->postJson('/api/v1/dns/soa', $this->validPayload([
+            'origin' => 'пример2.рф',
+            'ns' => 'ns1.пример2.рф',
+            'mbox' => 'hostmaster@пример2.рф',
+        ]), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', 'xn--2-itbiqngd.xn--p1ai.')
+            ->assertJsonPath('ns', 'ns1.xn--2-itbiqngd.xn--p1ai.')
+            ->assertJsonPath('mbox', 'hostmaster.xn--2-itbiqngd.xn--p1ai.')
+            ->json('id');
+
+        $this->postJson('/api/v1/dns/soa', $this->validPayload([
+            'origin' => 'a--b.example.com',
+        ]), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', 'a--b.example.com.');
+
+        $this->postJson('/api/v1/dns/soa', $this->validPayload([
+            'origin' => '0/25.2.0.192.in-addr.arpa',
+        ]), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonPath('origin', '0/25.2.0.192.in-addr.arpa.');
+
+        $this->putJson('/api/v1/dns/soa/'.$id, ['origin' => 'тест.рф'], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('origin', 'xn--e1aybc.xn--p1ai.');
+    }
+
     public function test_create_validation_failures_return_422_problem(): void
     {
         $cases = [
@@ -368,7 +408,7 @@ class DnsSoaApiTest extends TestCase
     {
         $id = $this->seedZone(['origin' => 'example.com.', 'serial' => 2024010101]);
 
-        // serial is not a validated input — a serial-only body is a no-op.
+        // serial is not a validated input - a serial-only body is a no-op.
         $this->putJson('/api/v1/dns/soa/'.$id, ['serial' => 4000000000], $this->authHeaders())
             ->assertOk()
             ->assertJsonPath('serial', 2024010101);
@@ -439,7 +479,7 @@ class DnsSoaApiTest extends TestCase
         $this->seedRecord($id, ['name' => 'www']);
         $this->seedRecord($id, ['name' => 'mail', 'type' => 'MX', 'data' => 'mail.example.com.', 'aux' => 10]);
 
-        // Spec 034: legacy parity — the records go with the zone.
+        // Spec 034: legacy parity - the records go with the zone.
         $this->deleteJson('/api/v1/dns/soa/'.$id, [], $this->authHeaders())
             ->assertNoContent()
             ->assertHeader('X-Change-Set-Id');

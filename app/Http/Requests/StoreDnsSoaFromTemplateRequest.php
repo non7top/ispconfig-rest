@@ -19,7 +19,7 @@ use Illuminate\Validation\Validator;
  * The template decides which values the wizard needs: every placeholder token
  * it declares in `fields` must be supplied, and a value the template does not
  * declare is refused. Legacy skips a value that was not posted at all and then
- * writes the literal `{IP}` into the zone (dns_wizard.inc.php) — refused here
+ * writes the literal `{IP}` into the zone (dns_wizard.inc.php) - refused here
  * instead (spec 029 deviation 2).
  *
  * Normalization and the value regexes are the legacy ones; server selection
@@ -257,7 +257,7 @@ class StoreDnsSoaFromTemplateRequest extends FormRequest
      */
     protected function placeholderRules(): array
     {
-        $host = ['string', 'max:255', 'regex:/^[\w\.\-]{1,64}\.[a-zA-Z0-9]{2,63}$/'];
+        $host = ['string', 'max:255', 'regex:/^[\w\.\-]{1,64}\.[a-zA-Z0-9\-]{2,63}$/'];
 
         return [
             'ip' => ['string', 'ipv4'],

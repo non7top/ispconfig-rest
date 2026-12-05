@@ -82,7 +82,7 @@ properties:
     writeOnly: true
     description: >-
       Optional owning client. On create, resolved to the client's sys_group and
-      set as the record's owner (sys_groupid) — mirroring the ISPConfig "Client"
+      set as the record's owner (sys_groupid) - mirroring the ISPConfig "Client"
       select. On update it moves the zone with all its records to that client
       (spec 060). Admin keys may assign any client; a client/reseller key only a
       client within its own scope (otherwise 403). Write-only; not returned.
@@ -91,12 +91,11 @@ properties:
   origin:
     type: string
     maxLength: 255
-    pattern: '^([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,}\.?$'
+    pattern: '^[a-zA-Z0-9./-]{1,255}\.[a-zA-Z0-9-]{2,63}\.?$'
     description: |
       The domain name for which this zone is authoritative.
-      Must be a valid lowercase domain name. Unique across all zones.
-      Following legacy ISPConfig, origins are stored dot-terminated
-      (`example.com.`); a trailing dot is appended by the server if missing.
+      Accepts Unicode IDNs or ACE (`xn--`) names; normalized to lowercase ACE
+      and stored dot-terminated (`example.com.`). Unique across all zones.
       Renaming a zone needs an administrator or reseller key (legacy
       dns_soa_edit.php::onBeforeUpdate); a client key that changes it gets 422
       with `error_types.origin` = `feature-not-allowed`.
@@ -258,7 +257,7 @@ properties:
     nullable: true
     readOnly: true
     description: |
-      Raw DNSSEC notes written by the DNS server (server-managed). Returned to administrator keys only — client and
+      Raw DNSSEC notes written by the DNS server (server-managed). Returned to administrator keys only - client and
       reseller keys get `null` and read `GET /dns/soa/{id}/dnssec` instead, which returns the same information as
       parsed DS and DNSKEY records without the server's command output (spec 032).
     example: "{...}"

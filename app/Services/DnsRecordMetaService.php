@@ -20,7 +20,7 @@ namespace App\Services;
  *    assembled from their meta fields, DMARC names are forced to
  *    `_dmarc.<origin>`;
  *  - the friendly types SPF, DKIM and DMARC are STORED as TXT rows
- *    (legacy parity, spec 002 gap G02) — the dns_rr.type enum has no such
+ *    (legacy parity, spec 002 gap G02) - the dns_rr.type enum has no such
  *    members.
  *
  * meta() reverses the process for read responses: stored TXT rows are
@@ -45,7 +45,7 @@ class DnsRecordMetaService
     public const TXT_STORED_TYPES = ['SPF', 'DKIM', 'DMARC'];
 
     /**
-     * The request meta fields compose() reads per structured type — the
+     * The request meta fields compose() reads per structured type - the
      * single source for the FR-013 recompose guard (DnsRecordController)
      * and the update-request zone-check gating (spec 013 FR-012/FR-013).
      *
@@ -121,7 +121,9 @@ class DnsRecordMetaService
             'SPF' => [
                 'type' => 'TXT',
                 'aux' => 0,
-                'data' => $this->composeSpf($input),
+                'data' => isset($input['data'])
+                    ? $this->stripAccidentalQuotes((string) $input['data'])
+                    : $this->composeSpf($input),
             ],
             'DKIM' => [
                 'type' => 'TXT',
@@ -131,7 +133,9 @@ class DnsRecordMetaService
             'DMARC' => [
                 'type' => 'TXT',
                 'aux' => 0,
-                'data' => $this->composeDmarc($input),
+                'data' => isset($input['data'])
+                    ? $this->stripAccidentalQuotes((string) $input['data'])
+                    : $this->composeDmarc($input),
                 // Legacy dns_dmarc_edit.php forces the record name.
                 'name' => '_dmarc.'.($zone['origin'] ?? ''),
             ],
@@ -233,7 +237,7 @@ class DnsRecordMetaService
     }
 
     /**
-     * Legacy dns_spf_edit.php::onSubmit — token order: mx, a, ip4:, ip6:,
+     * Legacy dns_spf_edit.php::onSubmit - token order: mx, a, ip4:, ip6:,
      * a:<hostname>, include:<domain>, then the mechanism-prefixed `all`.
      */
     protected function composeSpf(array $input): string
@@ -276,10 +280,10 @@ class DnsRecordMetaService
     }
 
     /**
-     * Legacy dns_dmarc_edit.php::onSubmit — `v=DMARC1; ` + '; '-joined tags:
+     * Legacy dns_dmarc_edit.php::onSubmit - `v=DMARC1; ` + '; '-joined tags:
      * p= always first; rua/ruf as comma-joined mailto: addresses; adkim/aspf
      * only when strict (legacy omits the 'r' defaults); pct only when not
-     * 100; sp when given (the contract has no legacy 'same' sentinel — an
+     * 100; sp when given (the contract has no legacy 'same' sentinel - an
      * omitted sp means "same as p", matching legacy's omission).
      */
     protected function composeDmarc(array $input): string
@@ -319,7 +323,7 @@ class DnsRecordMetaService
     }
 
     /**
-     * Legacy dns_naptr_edit.php::onSubmit —
+     * Legacy dns_naptr_edit.php::onSubmit -
      * `<pref> "<flags>" "<service>" "<regexp>" <replacement.>` with
      * zone-file escaping inside the quoted parts; aux carries the order.
      * The canonical preference field is `pref` (spec 002 gap G03).
@@ -523,7 +527,7 @@ class DnsRecordMetaService
 
     /**
      * DKIM TXT rows (`v=DKIM1; t=s; p=<key>`, name
-     * `<selector>._domainkey.<domain>.` — legacy dns_dkim_edit.php).
+     * `<selector>._domainkey.<domain>.` - legacy dns_dkim_edit.php).
      *
      * @return array<string, mixed>
      */

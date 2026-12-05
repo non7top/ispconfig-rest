@@ -28,6 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Keep raw TXT/SPF/DKIM/DMARC payload whitespace intact; DnsRecordRequest
+        // handles trimming for all other DNS record fields.
+        $skipDnsRecordTrim = fn (Request $request): bool => $request->is('api/v1/dns/records*');
+        $middleware->trimStrings(except: [$skipDnsRecordTrim]);
+        $middleware->convertEmptyStringsToNull(except: [$skipDnsRecordTrim]);
+
         $middleware->alias([
             'api.key' => ApiKeyAuth::class,
             'change.set' => AttachChangeSetId::class,
