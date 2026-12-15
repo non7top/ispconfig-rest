@@ -20,6 +20,11 @@ the HTTP API remains under `/api/v1`.
 - Releases now ship a prebuilt tarball per PHP minor (8.3, 8.4, 8.5), with a `.sha256` file, build provenance
   attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
   Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.
+
+## [1.6.0] - 2026-12-15
+
+### Added
+
 - DNS records: DMARC records take every tag of RFC 7489 and RFC 9989. New fields: `fo` (failure reporting options
   `0`, `1`, `d`, `s`, colon-separated), `rf` (`afrf`, `iodef`), `ri` (report interval in seconds), `np` (policy for
   non-existent subdomains), `t` (testing mode) and `psd` (public suffix domain). `fo`, `rf` and `ri` are written the
@@ -31,6 +36,12 @@ the HTTP API remains under `/api/v1`.
 
 - DNS records: changing one field of a DMARC record that has `fo`, `rf` or `ri` keeps those tags. Before, the record
   was composed again without them, for example a record written by ISPConfig's own DMARC form.
+
+### Upgrade notes
+
+- `ispconfig-rest update --tag v1.6.0`. No migrations. Installer and manager are unchanged from 1.5.0. The WHMCS
+  module's DMARC form and `ispcp-migrate` of hosting 1.16.0 need this release for `fo`, `rf`, `ri`, `np`, `t` and
+  `psd`. Older versions ignore these fields.
 
 ## [1.5.0-fork.7] - 2026-12-05
 
