@@ -5,6 +5,12 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+### Added
+
+- Releases now ship a prebuilt tarball per PHP minor (8.3, 8.4, 8.5), with a `.sha256` file, build provenance
+  attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
+  Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.
+
 ## [1.5.0-fork.7] - 2026-12-05
 
 ### Fixed

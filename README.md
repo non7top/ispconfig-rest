@@ -92,6 +92,23 @@ Every prompt has a flag and `ISPC_REST_*` env var for unattended installs — se
 [Isolated nginx configuration](deploy/nginx-vhost.conf.example),
 [php-fpm pool](deploy/php-fpm-pool.conf.example).
 
+### Installing without Git or Composer (prebuilt tarball)
+
+Each release carries one tarball per PHP minor, with `vendor/` already installed:
+`ispconfig-rest-<tag>-php<minor>.tar.gz`, plus a `.sha256` file and a `.cosign.bundle`. Pick the minor that matches
+the host's PHP (`php -v`); the installer refuses a mismatch. Verify the download, then pin its digest:
+
+```bash
+gh attestation verify ispconfig-rest-v1.5.0-php8.3.tar.gz --repo non7top/ispconfig-rest
+sudo ./install.sh --prebuilt "$PWD/ispconfig-rest-v1.5.0-php8.3.tar.gz" \
+  --prebuilt-sha256 "$(cut -d' ' -f1 ispconfig-rest-v1.5.0-php8.3.tar.gz.sha256)"
+```
+
+`--prebuilt` also takes an `https://` URL. The digest is required: it is the only proof of what runs as root, so a
+checksum fetched from the same place as the tarball is not used. Git and Composer are not needed. A prebuilt install is
+fresh-install only: `--dir` must be empty, `--extension` is refused, and `ispconfig-rest update` and the `extension:*`
+commands stop with a message. To move to a newer release, install its tarball into a new `--dir`.
+
 ### Managing the installation
 
 ```bash
