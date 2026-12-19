@@ -151,3 +151,92 @@ jobs:
             release_flags+=(--latest)
           fi
           gh release create "$RELEASE_TAG" "${release_flags[@]}"
+
+  prebuilt:
+    needs: [cli, phpunit, security, web-isolation]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, pdo_mysql, openssl, tokenizer, xml, ctype, bcmath, fileinfo
+          coverage: none
+
+      - name: Build the tarball
+        env:
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.0.0-ci' }}
+          PHP_MINOR: ${{ matrix.php }}
+        run: scripts/build-prebuilt.sh "$RELEASE_TAG" "$PHP_MINOR" dist
+
+      - name: Run the extracted tarball on this PHP
+        env:
+          PHP_MINOR: ${{ matrix.php }}
+        run: |
+          shopt -s nullglob
+          files=(dist/*.tar.gz)
+          [ "${#files[@]}" -eq 1 ] || { echo "Expected one tarball, found ${#files[@]}."; exit 1; }
+          (cd dist && sha256sum --check --strict ./*.sha256)
+          dir="$(mktemp -d)"
+          tar -xzf "${files[0]}" -C "$dir"
+          grep -qx "php_minor=$PHP_MINOR" "$dir/PREBUILT"
+          [ ! -e "$dir/.git" ] && [ ! -e "$dir/tests" ] && [ -f "$dir/vendor/autoload.php" ]
+          (cd "$dir" && php artisan --version)
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: prebuilt-php${{ matrix.php }}
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
+
+  prebuilt-publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [release, prebuilt]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: prebuilt-php*
+          path: dist
+          merge-multiple: true
+
+      - name: List the artifacts
+        run: |
+          shopt -s nullglob
+          files=(dist/*.tar.gz)
+          [ "${#files[@]}" -gt 0 ] || { echo "No tarballs to publish."; exit 1; }
+          ls -l dist
+
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: dist/*.tar.gz
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+
+      - name: Sign and upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          shopt -s nullglob
+          assets=()
+          signed=0
+          for file in dist/*.tar.gz; do
+            cosign sign-blob --yes --bundle "$file.cosign.bundle" "$file"
+            assets+=("$file" "$file.sha256" "$file.cosign.bundle")
+            signed=$((signed + 1))
+          done
+          [ "$signed" -gt 0 ] || { echo "Nothing was signed."; exit 1; }
+          gh release upload "$RELEASE_TAG" --clobber --repo "$GITHUB_REPOSITORY" "${assets[@]}"
