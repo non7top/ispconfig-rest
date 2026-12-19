@@ -2,13 +2,15 @@
 #
 # ispconfig-rest — manage the ISPConfig REST API installation.
 #
-# Installed to /usr/local/bin/ispconfig-rest by install.sh. Reads
-# /etc/ispconfig-rest/install.conf to locate the deployment.
+# Installed to /usr/local/bin/ispconfig-rest by install.sh (or /usr/bin by the
+# package). Reads /etc/ispconfig-rest/install.conf to locate the deployment; a
+# package install needs no such file.
 #
 #   ispconfig-rest update                 update the root-registered branch or release
 #   ispconfig-rest update --branch main   switch to the stable branch and update
 #   ispconfig-rest update --tag v1.0.1    install a specific release (detached HEAD)
 #   ispconfig-rest update --db-admin-pass-file FILE   privileged login for pending migrations (also extension:*)
+#   ispconfig-rest migrate [--check]      package installs: apply the API's pending migrations (--check exits 2 when some are pending)
 #   ispconfig-rest status                 service state, version, DB connectivity
 #   ispconfig-rest restart|start|stop     control the service
 #   ispconfig-rest logs [-f]              service logs
@@ -38,16 +40,35 @@ ok(){   printf '%s\n' "${C_G}✓${C_RESET} $*"; }
 warn(){ printf '%s\n' "${C_Y}!${C_RESET} $*" >&2; }
 die(){  printf '%s\n' "${C_R}✗${C_RESET} $*" >&2; exit 1; }
 
-[ -f "$STATE_FILE" ] || die "Not installed: $STATE_FILE missing. Run install.sh first."
-# shellcheck disable=SC1090
-. "$STATE_FILE"
+PACKAGE_DIR="/usr/share/ispconfig-rest"
+if [ -f "$STATE_FILE" ]; then
+  # shellcheck disable=SC1090
+  . "$STATE_FILE"
+elif [ -f "$PACKAGE_DIR/PACKAGED" ]; then
+  INSTALL_DIR="$PACKAGE_DIR"; RUN_USER="ispconfig-rest"
+else
+  die "Not installed: $STATE_FILE missing. Run install.sh first."
+fi
 : "${INSTALL_DIR:?}" "${RUN_USER:?}" "${SERVICE_NAME:=ispconfig-rest}" "${PHP_BIN:=php}"
 
-need_root(){ [ "$(id -u)" = "0" ] || die "This command must run as root (use sudo)."; }
-run_as(){ sudo -u "$RUN_USER" env -C "$INSTALL_DIR" "$@"; }
+# Only a root-owned marker counts: the run user owns a git install's tree and must not be able to switch modes.
+PACKAGED=""
+if [ -f "$INSTALL_DIR/PACKAGED" ] && [ "$(stat -c %u "$INSTALL_DIR/PACKAGED")" = 0 ]; then PACKAGED=1; fi
+ENV_FILE=".env"
+MANAGER_PATH="/usr/local/bin/ispconfig-rest"
 
-# A prebuilt install (install.sh --prebuilt) has no Git checkout to fetch from.
+need_root(){ [ "$(id -u)" = "0" ] || die "This command must run as root (use sudo)."; }
+if [ -n "$PACKAGED" ]; then
+  ENV_FILE="/etc/ispconfig-rest/.env"; MANAGER_PATH="/usr/bin/ispconfig-rest"
+  # runuser ships with util-linux, so the package needs no sudo.
+  run_as(){ runuser -u "$RUN_USER" -- env -C "$INSTALL_DIR" "$@"; }
+else
+  run_as(){ sudo -u "$RUN_USER" env -C "$INSTALL_DIR" "$@"; }
+fi
+
+# Updates and extensions come from Git; a package install is updated by apt, a prebuilt install by a new tarball.
 needs_git_checkout(){
+  [ -z "$PACKAGED" ] || die "Installed from the ispconfig-rest package: use apt (apt-get install --only-upgrade ispconfig-rest), not '$1'."
   [ -z "${PREBUILT_RELEASE:-}" ] || die "$1 needs a Git checkout, and this install came from the prebuilt $PREBUILT_RELEASE tarball. Install a newer tarball into an empty directory with install.sh --prebuilt."
 }
 
@@ -229,7 +250,7 @@ valid_timezone(){
   [ -n "$1" ] && ISPC_REST_TZ="$1" "$PHP_BIN" -r 'exit(in_array(getenv("ISPC_REST_TZ"), timezone_identifiers_list(), true) ? 0 : 1);'
 }
 env_timezone(){
-  { run_as sed -n 's/^APP_TIMEZONE=//p' .env 2>/dev/null || true; } | tail -n 1 | tr -d "\"'"
+  { run_as sed -n 's/^APP_TIMEZONE=//p' "$ENV_FILE" 2>/dev/null || true; } | tail -n 1 | tr -d "\"'"
 }
 write_timezone(){
   # The runtime checkout is untrusted: read and replace .env only as its
@@ -285,6 +306,7 @@ reload_server(){
 cmd_version() {
   local ver commit branch tag location
   ver="$(run_as cat VERSION 2>/dev/null || echo '?')"
+  if [ -n "$PACKAGED" ]; then echo "ISPConfig REST API $ver (package)"; return; fi
   commit="$(run_as git rev-parse --short HEAD 2>/dev/null || echo '?')"
   branch="$(run_as git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
   tag="$(run_as git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null || true)"
@@ -333,10 +355,9 @@ cmd_status() {
 cmd_schedule_install() {
   need_root
   install -d -m 0755 /etc/cron.d
-  cat > /etc/cron.d/ispconfig-rest <<'CRON'
-# API-owned background work: run as the installation's unprivileged service user.
-* * * * * root /usr/local/bin/ispconfig-rest schedule:run >/dev/null 2>&1
-CRON
+  printf '%s\n%s\n' \
+    "# API-owned background work: run as the installation's unprivileged service user." \
+    "* * * * * root $MANAGER_PATH schedule:run >/dev/null 2>&1" > /etc/cron.d/ispconfig-rest
   chmod 0644 /etc/cron.d/ispconfig-rest
   ok "One-minute API scheduler installed"
 }
@@ -724,6 +745,31 @@ cmd_logs() {
   fi
 }
 
+# Package installs: the tree is root-owned, so root may run it. The password reaches PHP through the environment only, and
+# every cache and log is redirected so root leaves no file in /var for the service user to trip over.
+cmd_migrate() {
+  need_root
+  [ -n "$PACKAGED" ] || die "migrate is for package installs; this install applies migrations with 'ispconfig-rest update'."
+  parse_admin "$@"
+  set -- ${ADMIN_REST[@]+"${ADMIN_REST[@]}"}
+  if [ -z "$DB_ADMIN_USER$DB_ADMIN_PASS_FILE" ] && [ -n "${ISPC_REST_DB_ADMIN_USER:-}" ]; then
+    [[ "$ISPC_REST_DB_ADMIN_USER" =~ ^[A-Za-z0-9_.-]{1,80}$ ]] || die "Invalid ISPC_REST_DB_ADMIN_USER."
+    ADMIN_USER="$ISPC_REST_DB_ADMIN_USER" ADMIN_PASS="${ISPC_REST_DB_ADMIN_PASS:-}"
+  else
+    admin_login
+  fi
+  local stage
+  stage="$(mktemp -d)"
+  (
+    trap 'rm -rf -- "$stage"' EXIT
+    export DB_USERNAME="$ADMIN_USER" DB_PASSWORD="$ADMIN_PASS" LOG_CHANNEL=stderr CACHE_STORE=array SESSION_DRIVER=array \
+      LARAVEL_STORAGE_PATH="$stage/storage" APP_PACKAGES_CACHE="$stage/packages.php" APP_SERVICES_CACHE="$stage/services.php" \
+      APP_CONFIG_CACHE="$stage/config.php" APP_ROUTES_CACHE="$stage/routes.php" APP_EVENTS_CACHE="$stage/events.php"
+    cd "$INSTALL_DIR"
+    "$PHP_BIN" artisan ispconfig:migrate "$@"
+  )
+}
+
 cmd_key_create()    { need_root; shift || true; run_as "$PHP_BIN" artisan api:key:create "$@"; }
 cmd_doctor()       { need_root; shift || true; run_as "$PHP_BIN" artisan ispconfig:doctor "$@"; }
 cmd_key_list()      { need_root; shift || true; run_as "$PHP_BIN" artisan api:key:list "$@"; }
@@ -733,6 +779,7 @@ cmd_artisan()       { need_root; shift || true; run_as "$PHP_BIN" artisan "$@"; 
 
 cmd_uninstall() {
   need_root
+  [ -z "$PACKAGED" ] || die "Installed from the ispconfig-rest package: use apt (apt-get remove ispconfig-rest), not 'uninstall'."
   if [ -n "${WEB_SERVICE:-}" ]; then
     systemctl disable --now "$WEB_SERVICE" 2>/dev/null || true
     rm -f "/etc/systemd/system/${WEB_SERVICE}.service"
@@ -772,6 +819,7 @@ case "${1:-}" in
   start|stop|restart)   cmd_service "$1";;
   logs)          shift; cmd_logs "$@";;
   doctor)        cmd_doctor "$@";;
+  migrate)       shift; cmd_migrate "$@";;
   key:create)    cmd_key_create "$@";;
   key:list)      cmd_key_list "$@";;
   key:revoke)    cmd_key_revoke "$@";;
@@ -783,7 +831,7 @@ case "${1:-}" in
   artisan)       cmd_artisan "$@";;
   uninstall)     cmd_uninstall;;
   ""|help|-h|--help)
-    grep '^#' "$0" | sed -n '3,24p' | sed 's/^# \{0,1\}//'
+    grep '^#' "$0" | sed -n '3,26p' | sed 's/^# \{0,1\}//'
     extension_help;;
   *) dispatch_extension_command "$@" || die "Unknown command: $1 (try 'ispconfig-rest help')";;
 esac
