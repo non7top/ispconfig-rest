@@ -42,9 +42,64 @@ Related projects:
 - [ispconfig-ansible](https://github.com/FELDSAM-INC/ispconfig-ansible) installs ISPConfig multiserver setups (panel
   with this API, web, database and DNS servers) with the ISPConfig autoinstaller, and secondary DNS servers.
 
-## Install on an ISPConfig server (recommended)
+## Install from the apt repository (recommended)
 
-Run the installer on your existing ISPConfig 3.3 host and it wires everything up:
+Every release is published as a `.deb` in a Sigstore-signed apt repository. The package ships the application with its
+dependencies built, the `ispconfig-rest` manager, the `ispconfig-rest` system user and the `/var/log` and `/var/cache`
+directories. It needs no Git or Composer on the host. It does not write configuration, set up the web server or run
+migrations: those are the steps below. The host needs a PHP 8.3+ command line, which is not a declared dependency.
+
+1. Install `apt-cosign` once, verifying it with `cosign` (see its README for the exact commands):
+   [non7top/apt-cosign](https://github.com/non7top/apt-cosign#install).
+2. Add the source and, to accept only this repository's release workflow, a policy:
+
+```bash
+echo 'deb [trusted=yes] sigstore+https://raw.githubusercontent.com/non7top/ispconfig-rest/refs/heads/apt-repo/ ./' \
+  | sudo tee /etc/apt/sources.list.d/ispconfig-rest.list
+sudo tee /etc/apt/apt.conf.d/98ispconfig-rest-sigstore <<'EOF'
+Acquire::sigstore::Sources::ispconfig-rest {
+    Match "https://raw.githubusercontent.com/non7top/ispconfig-rest/";
+    Enforce::Repo { Owner "non7top"; Name "ispconfig-rest"; Pipeline "tests.yml"; };
+};
+EOF
+sudo apt-get update && sudo apt-get install ispconfig-rest
+```
+
+3. Configure it. Copy the example environment file, then set `APP_KEY`, `APP_URL` and the database login (ISPConfig's
+   own runtime login is in `/usr/local/ispconfig/interface/lib/config.inc.php`). The application reads
+   `/etc/ispconfig-rest/.env` and writes only to `/var/log/ispconfig-rest` and `/var/cache/ispconfig-rest`:
+
+```bash
+sudo install -m 0640 -o root -g ispconfig-rest /usr/share/ispconfig-rest/env.example /etc/ispconfig-rest/.env
+php -r 'echo "base64:" . base64_encode(random_bytes(32)) . "\n";'   # the value for APP_KEY
+```
+
+4. Serve it. Templates for the php-fpm pool and the Apache or nginx vhost are in
+   `/usr/share/doc/ispconfig-rest/examples/`; replace `/opt/ispconfig-rest` with `/usr/share/ispconfig-rest` in them.
+5. Create the API's own tables and a first key:
+
+```bash
+sudo ispconfig-rest migrate            # --check exits 2 when migrations are pending
+sudo ispconfig-rest key:create admin
+sudo ispconfig-rest doctor
+sudo ispconfig-rest schedule:install   # the one-minute scheduler
+```
+
+`migrate` needs a login with `CREATE` rights: by default the MariaDB maintenance login of `/etc/mysql/debian.cnf`, else
+MySQL root over the local socket. Give another with `ISPC_REST_DB_ADMIN_USER` and `ISPC_REST_DB_ADMIN_PASS` in the
+environment, or `--db-admin-user` and `--db-admin-pass-file`. It is safe to run on every deploy.
+
+Update with `sudo apt-get install --only-upgrade ispconfig-rest`, run `sudo ispconfig-rest migrate`, then reload php-fpm.
+`ispconfig-rest update`, `extension:*` and `uninstall` stop with a message on a package install; use apt. The apt
+repository holds only the newest release; older packages are on the GitHub releases page, with a build attestation:
+
+```bash
+gh attestation verify ispconfig-rest_<version>_all.deb --repo non7top/ispconfig-rest
+```
+
+## Guided installer (install.sh)
+
+Where you want the web server, php-fpm pool and firewall wired up for you, run the installer on your existing ISPConfig 3.3 host and it wires everything up:
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/FELDSAM-INC/ispconfig-rest/main/install.sh | sudo bash

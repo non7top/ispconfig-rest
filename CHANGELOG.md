@@ -7,6 +7,14 @@ the HTTP API remains under `/api/v1`.
 
 ### Added
 
+- Releases now publish an architecture-independent `.deb` (`ispconfig-rest_<version>_all.deb`) to a Sigstore-signed apt
+  repository (the `apt-repo` branch, verified by `apt-cosign`), with a build attestation and a `SHA256SUMS` file on the
+  release. The package ships the application with its dependencies, the manager, the `ispconfig-rest` system user and
+  the `/var` directories; configuration stays with the administrator.
+- `ispconfig-rest migrate [--check]` for package installs applies the API's pending migrations with a privileged login
+  (`ISPC_REST_DB_ADMIN_USER` and `ISPC_REST_DB_ADMIN_PASS`, or `--db-admin-*`), and `php artisan ispconfig:migrate` is the
+  idempotent command behind it. The application reads its environment file from `/etc/ispconfig-rest/.env` when that
+  file exists.
 - Releases now ship a prebuilt tarball per PHP minor (8.3, 8.4, 8.5), with a `.sha256` file, build provenance
   attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
   Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.
