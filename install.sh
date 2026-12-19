@@ -42,6 +42,9 @@ PHP_BIN="${ISPC_REST_PHP:-php}"
 FPM_SOCK="/run/${SERVICE_NAME}.sock"
 RUN_USER="${ISPC_REST_USER:-ispconfig-rest}" # dedicated API identity
 EXTENSIONS=()                               # --extension NAME[@BRANCH|@vTAG], repeatable (spec 058)
+PREBUILT="${ISPC_REST_PREBUILT:-}"           # release tarball: https URL or absolute path; replaces clone + composer
+PREBUILT_SHA256="${ISPC_REST_PREBUILT_SHA256:-}"
+PREBUILT_FILE="" PREBUILT_TAG=""
 
 # Runtime DB (default: read from ISPConfig config)
 DB_HOST="" DB_PORT="" DB_NAME="" DB_USER="" DB_PASS=""
@@ -73,6 +76,9 @@ ISPConfig REST API installer
 Options (each also settable via an ISPC_REST_* env var):
   --dir PATH               install directory              (default: $INSTALL_DIR)
   --repo URL / --branch    git source                     (default: $BRANCH)
+  --prebuilt SRC           install a prebuilt release tarball (https URL or absolute path) instead of
+                           cloning and running composer; needs --prebuilt-sha256 and an empty --dir
+  --prebuilt-sha256 HEX    SHA-256 of that tarball (from the release's .sha256 file)
   --serve MODE             auto|apache|nginx|none          (default: auto)
   --port PORT              public HTTPS port for the vhost (default: $PUBLIC_PORT)
   --url URL                public APP_URL (default: https://<host>:PORT)
@@ -124,6 +130,8 @@ while [ $# -gt 0 ]; do
     --dir) INSTALL_DIR="$2"; shift 2;;
     --repo) REPO_URL="$2"; shift 2;;
     --branch) BRANCH="$2"; shift 2;;
+    --prebuilt) PREBUILT="$2"; shift 2;;
+    --prebuilt-sha256) PREBUILT_SHA256="$2"; shift 2;;
     --serve) SERVE_MODE="$2"; shift 2;;
     --port) PUBLIC_PORT="$2"; shift 2;;
     --url) APP_URL="$2"; shift 2;;
@@ -148,6 +156,13 @@ while [ $# -gt 0 ]; do
     *) die "Unknown option: $1 (see --help)";;
   esac
 done
+
+if [ -n "$PREBUILT" ]; then
+  [[ "$PREBUILT" == https://* || "$PREBUILT" == /* ]] || die "--prebuilt must be an https:// URL or an absolute path."
+  [[ "$PREBUILT_SHA256" =~ ^[0-9a-f]{64}$ ]] \
+    || die "--prebuilt needs --prebuilt-sha256 with the tarball's lowercase SHA-256; it is the only proof of what runs as root."
+  [ ${#EXTENSIONS[@]} -eq 0 ] || die "--extension needs a Git checkout and cannot be combined with --prebuilt."
+fi
 
 # ---------------------------------------------------------------------------
 # Detection helpers
@@ -214,11 +229,40 @@ install_composer() (
   install -m 0755 "$stage/composer.phar" "$destination"
 )
 
+# The tarball is pinned by digest: anything but the exact bytes the operator named is refused before
+# extraction. Member names and types and the PHP minor are checked as well, so a wrong build fails here.
+prepare_prebuilt_source() {
+  local file="$PRIVILEGED_STAGE/prebuilt.tar.gz" manifest manifest_minor running
+  case "$PREBUILT" in
+    https://*) "$PHP_BIN" -r 'if (!copy($argv[1], $argv[2])) { exit(1); }' "$PREBUILT" "$file" \
+                 || die "Could not download $PREBUILT";;
+    *) [ -f "$PREBUILT" ] && [ ! -L "$PREBUILT" ] || die "Not a regular file: $PREBUILT"
+       cp -- "$PREBUILT" "$file";;
+  esac
+  printf '%s  %s\n' "$PREBUILT_SHA256" "$file" | sha256sum --check --status \
+    || die "The prebuilt tarball does not match --prebuilt-sha256."
+  tar -tzf "$file" > "$PRIVILEGED_STAGE/members" || die "The prebuilt tarball cannot be read."
+  ! grep -Eq '(^|/)\.\.(/|$)|^/' "$PRIVILEGED_STAGE/members" || die "The prebuilt tarball has unsafe member names."
+  tar -tvzf "$file" | cut -c1 > "$PRIVILEGED_STAGE/kinds" || die "The prebuilt tarball cannot be listed."
+  ! grep -qv '[-d]' "$PRIVILEGED_STAGE/kinds" || die "The prebuilt tarball has links or special files."
+  manifest="$(tar -xzOf "$file" ./PREBUILT 2>/dev/null)" || die "The prebuilt tarball has no PREBUILT manifest."
+  PREBUILT_TAG="$(sed -n 's/^tag=//p' <<<"$manifest")"
+  manifest_minor="$(sed -n 's/^php_minor=//p' <<<"$manifest")"
+  [[ "$PREBUILT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || die "The prebuilt manifest has no valid release tag."
+  running="$("$PHP_BIN" -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
+  [ "$manifest_minor" = "$running" ] \
+    || die "This tarball is built for PHP $manifest_minor but $PHP_BIN is PHP $running; use the php$running tarball."
+  mkdir "$PRIVILEGED_STAGE/app"
+  tar -xzf "$file" -C "$PRIVILEGED_STAGE/app" --no-same-owner
+  PREBUILT_FILE="$file"
+}
+
 # Root must never load Git configuration, PHP or executables from the runtime
 # user's checkout. All privileged code comes from this fresh private checkout.
 prepare_privileged_source() {
   PRIVILEGED_STAGE="$(mktemp -d /root/ispconfig-rest-install.XXXXXXXX)"
   trap 'rm -rf -- "$PRIVILEGED_STAGE"' EXIT
+  if [ -n "${PREBUILT:-}" ]; then prepare_prebuilt_source; return; fi
   git -c core.hooksPath=/dev/null -c protocol.file.allow=never clone --depth 1 \
     --branch "$BRANCH" -- "$REPO_URL" "$PRIVILEGED_STAGE/app"
   ( cd "$PRIVILEGED_STAGE/app" && COMPOSER_HOME="$PRIVILEGED_STAGE/composer" \
@@ -314,7 +358,7 @@ migrate_privileged() (
 # ---------------------------------------------------------------------------
 step "Preflight checks"
 [ "$(id -u)" = "0" ] || die "This installer must run as root (use sudo)."
-command -v git >/dev/null 2>&1 || die "git is required but not installed."
+[ -n "$PREBUILT" ] || command -v git >/dev/null 2>&1 || die "git is required but not installed."
 command -v "$PHP_BIN" >/dev/null 2>&1 || die "php is required but not installed."
 
 PHP_VER="$("$PHP_BIN" -r 'echo PHP_VERSION;')"
@@ -333,14 +377,17 @@ ok "Required PHP extensions present"
 [ -z "$DB_PASS_FILE" ] || read_password_file DB_PASS "$DB_PASS_FILE"
 [ -z "$DB_ADMIN_PASS_FILE" ] || read_password_file DB_ADMIN_PASS "$DB_ADMIN_PASS_FILE"
 
-if command -v composer >/dev/null 2>&1; then COMPOSER="composer"
+if [ -n "$PREBUILT" ]; then
+  ok "Prebuilt tarball: no Composer needed"
+elif command -v composer >/dev/null 2>&1; then COMPOSER="composer"
+  ok "Composer available"
 else
   require_phar_for_composer
   info "Composer not found - fetching and verifying a local copy"
   install_composer /usr/local/bin/composer
   COMPOSER="composer"
+  ok "Composer available"
 fi
-ok "Composer available"
 
 DETECTED_WS="$(detect_web_server)"
 [ "$SERVE_MODE" = "auto" ] && { case "$DETECTED_WS" in apache|nginx) SERVE_MODE="$DETECTED_WS";; *) SERVE_MODE="none";; esac; }
@@ -436,24 +483,31 @@ if [ ! -d "$INSTALL_DIR" ]; then
   install -d -o "$RUN_USER" -g "$RUN_USER" -m 0755 "$INSTALL_DIR"
 fi
 run_as() { sudo -u "$RUN_USER" env -C "$INSTALL_DIR" "$@"; }
-if ! run_as test -d .git; then
-  run_as git clone --no-checkout --depth 1 --branch "$BRANCH" -- "$REPO_URL" .
-fi
-# Use the same published commit for runtime code and privileged migrations,
-# even if the selected branch moves between the two fetches.
-CORE_REVISION="$(git -C "$PRIVILEGED_STAGE/app" rev-parse HEAD)"
-run_as git fetch --depth 1 "$REPO_URL" "$CORE_REVISION"
-if git -C "$PRIVILEGED_STAGE/app" symbolic-ref -q HEAD >/dev/null; then
-  run_as git checkout -f -B "$BRANCH" "$CORE_REVISION"
+if [ -n "$PREBUILT" ]; then
+  # The runtime tree has no Git history, so a newer release goes into a new directory, never over this one.
+  [ -z "$(run_as ls -A)" ] || die "A prebuilt install needs an empty $INSTALL_DIR; use a new --dir for another release."
+  run_as tar -xzf - --no-same-owner < "$PREBUILT_FILE"
+  ok "Code at $INSTALL_DIR (prebuilt $PREBUILT_TAG)"
 else
-  run_as git checkout -f --detach "$CORE_REVISION"
-fi
-ok "Code at $INSTALL_DIR ($(run_as git rev-parse --short HEAD))"
-prepare_privileged_extensions
+  if ! run_as test -d .git; then
+    run_as git clone --no-checkout --depth 1 --branch "$BRANCH" -- "$REPO_URL" .
+  fi
+  # Use the same published commit for runtime code and privileged migrations,
+  # even if the selected branch moves between the two fetches.
+  CORE_REVISION="$(git -C "$PRIVILEGED_STAGE/app" rev-parse HEAD)"
+  run_as git fetch --depth 1 "$REPO_URL" "$CORE_REVISION"
+  if git -C "$PRIVILEGED_STAGE/app" symbolic-ref -q HEAD >/dev/null; then
+    run_as git checkout -f -B "$BRANCH" "$CORE_REVISION"
+  else
+    run_as git checkout -f --detach "$CORE_REVISION"
+  fi
+  ok "Code at $INSTALL_DIR ($(run_as git rev-parse --short HEAD))"
+  prepare_privileged_extensions
 
-step "Installing dependencies"
-run_as env COMPOSER_HOME="$INSTALL_DIR/.composer" $COMPOSER install --no-dev --optimize-autoloader --no-interaction --no-progress
-ok "Dependencies installed"
+  step "Installing dependencies"
+  run_as env COMPOSER_HOME="$INSTALL_DIR/.composer" $COMPOSER install --no-dev --optimize-autoloader --no-interaction --no-progress
+  ok "Dependencies installed"
+fi
 
 # ---------------------------------------------------------------------------
 # Environment file
@@ -811,7 +865,7 @@ open_firewall() {
 step "Registering the ispconfig-rest manager"
 mkdir -p "$STATE_DIR"
 # Preserve the root-owned extension registry when rerunning the installer.
-if [ -f "$STATE_DIR/install.conf" ]; then
+if [ -z "$PREBUILT" ] && [ -f "$STATE_DIR/install.conf" ]; then
   grep -E '^(EXTENSIONS|EXTENSION_[A-Z0-9_]+_(REPOSITORY|REF))=' "$STATE_DIR/install.conf" \
     > "$PRIVILEGED_STAGE/extensions.conf" || true
 fi
@@ -831,6 +885,8 @@ TIMEZONE="$TIMEZONE"
 TIMEZONE_MODE="$TIMEZONE_MODE"
 PHP_BIN="$(command -v "$PHP_BIN")"
 EOF
+# Marks an install without a Git checkout; the manager refuses update and extension commands on it.
+[ -z "$PREBUILT" ] || printf 'PREBUILT_RELEASE="%s"\n' "$PREBUILT_TAG" >> "$STATE_DIR/install.conf"
 # The API database for the manager's privileged migrations; only plain values are recorded in the sourced state.
 if [[ "$DB_HOST" =~ ^[A-Za-z0-9.:_-]{1,255}$ && "$DB_PORT" =~ ^[0-9]{1,5}$ && "$DB_NAME" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
   printf 'DB_HOST="%s"\nDB_PORT="%s"\nDB_NAME="%s"\n' "$DB_HOST" "$DB_PORT" "$DB_NAME" >> "$STATE_DIR/install.conf"

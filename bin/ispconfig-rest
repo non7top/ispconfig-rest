@@ -46,6 +46,11 @@ die(){  printf '%s\n' "${C_R}✗${C_RESET} $*" >&2; exit 1; }
 need_root(){ [ "$(id -u)" = "0" ] || die "This command must run as root (use sudo)."; }
 run_as(){ sudo -u "$RUN_USER" env -C "$INSTALL_DIR" "$@"; }
 
+# A prebuilt install (install.sh --prebuilt) has no Git checkout to fetch from.
+needs_git_checkout(){
+  [ -z "${PREBUILT_RELEASE:-}" ] || die "$1 needs a Git checkout, and this install came from the prebuilt $PREBUILT_RELEASE tarball. Install a newer tarball into an empty directory with install.sh --prebuilt."
+}
+
 CORE_REPOSITORY="https://github.com/FELDSAM-INC/ispconfig-rest.git"
 # Root-owned copies of command-line files, taken from verified published commits only.
 CLI_LIB="/usr/local/lib/ispconfig-rest-cli"
@@ -759,7 +764,7 @@ cmd_uninstall() {
 }
 
 case "${1:-}" in
-  update)        shift; cmd_update "$@";;
+  update)        needs_git_checkout update; shift; cmd_update "$@";;
   schedule:install) cmd_schedule_install;;
   schedule:run)   run_as "$PHP_BIN" artisan schedule:run;;
   status)        cmd_status;;
@@ -771,10 +776,10 @@ case "${1:-}" in
   key:list)      cmd_key_list "$@";;
   key:revoke)    cmd_key_revoke "$@";;
   firewall:allow) cmd_firewall_allow "$@";;
-  extension:install) shift; cmd_extension_install "$@";;
-  extension:update)  shift; cmd_extension_update "$@";;
+  extension:install) needs_git_checkout extension:install; shift; cmd_extension_install "$@";;
+  extension:update)  needs_git_checkout extension:update; shift; cmd_extension_update "$@";;
   extension:list)    run_as "$PHP_BIN" artisan extension:list;;
-  extension:remove)  shift; cmd_extension_remove "$@";;
+  extension:remove)  needs_git_checkout extension:remove; shift; cmd_extension_remove "$@";;
   artisan)       cmd_artisan "$@";;
   uninstall)     cmd_uninstall;;
   ""|help|-h|--help)
