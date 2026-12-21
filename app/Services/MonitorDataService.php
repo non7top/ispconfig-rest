@@ -22,7 +22,7 @@ use Throwable;
 class MonitorDataService
 {
     /**
-     * Legacy _setState() severity ladder (show_sys_state.php) — the
+     * Legacy _setState() severity ladder (show_sys_state.php) - the
      * highest-weight state across a server's monitor types wins.
      *
      * @var array<string, int>
@@ -54,7 +54,7 @@ class MonitorDataService
     ];
 
     /**
-     * Flags written by monitor_tools::monitorServices() — 1 running,
+     * Flags written by monitor_tools::monitorServices() - 1 running,
      * 0 down, -1 not monitored. Keys absent from older/smaller blobs
      * (e.g. mongodbserver) count as not monitored.
      *
@@ -99,7 +99,7 @@ class MonitorDataService
             'status' => $this->aggregateStatus($latest),
             'load_average' => $this->loadAverage($serverLoad),
             'uptime' => $this->uptimeSeconds($serverLoad),
-            'memory_usage' => $this->memoryUsage($this->decode($latest['mem_usage']->data ?? null)),
+            'memory_usage' => $this->memoryUsage($latest),
             'disk_usage' => $this->diskUsage($this->decode($latest['disk_usage']->data ?? null)),
             'services' => $this->services($this->decode($latest['services']->data ?? null)),
             'last_updated' => $this->lastUpdated($latest),
@@ -272,7 +272,7 @@ class MonitorDataService
 
     /**
      * Uptime seconds from the server_load blob's up_days/up_hours/
-     * up_minutes — minute resolution; the collector stores no raw
+     * up_minutes - minute resolution; the collector stores no raw
      * seconds counter (FR-006).
      *
      * @param  array<mixed>|null  $blob
@@ -289,12 +289,36 @@ class MonitorDataService
     }
 
     /**
-     * Memory usage percent from the mem_usage blob — a /proc/meminfo map
+     * Memory usage percent from the newer of two collectors: mem_usage, a
+     * /proc/meminfo map, and the last value of the `mem` series of sys_usage,
+     * the same percentage. ISPConfig 3.4 runs mem_usage once a day at 04:05
+     * and sys_usage every 5 minutes (3.3: every 5 minutes and every minute;
+     * server/lib/classes/cron.d/100-monitor_mem_usage.inc.php,
+     * 100-monitor_sys_usage.inc.php).
+     *
+     * @param  array<string, object{type: string, created: int|string, data: ?string, state: string}>  $latest
+     */
+    private function memoryUsage(array $latest): ?float
+    {
+        $meminfo = $this->meminfoUsage($this->decode($latest['mem_usage']->data ?? null));
+        $series = $this->decode($latest['sys_usage']->data ?? null)['mem'] ?? null;
+        $last = is_array($series) && $series !== [] ? $series[array_key_last($series)] : null;
+        $recent = is_numeric($last) ? round((float) $last, 2) : null;
+
+        if ($recent === null || $meminfo === null) {
+            return $recent ?? $meminfo;
+        }
+
+        return (int) $latest['sys_usage']->created >= (int) $latest['mem_usage']->created ? $recent : $meminfo;
+    }
+
+    /**
+     * Memory usage percent from the mem_usage blob - a /proc/meminfo map
      * with values in bytes: (MemTotal - MemAvailable) / MemTotal * 100.
      *
      * @param  array<mixed>|null  $blob
      */
-    private function memoryUsage(?array $blob): ?float
+    private function meminfoUsage(?array $blob): ?float
     {
         if ($blob === null || ! isset($blob['MemTotal'], $blob['MemAvailable'])) {
             return null;
@@ -311,7 +335,7 @@ class MonitorDataService
 
     /**
      * Per-filesystem entries from the disk_usage blob (df -PhT rows).
-     * The collector stores percent as the raw df string ("31%") — the
+     * The collector stores percent as the raw df string ("31%") - the
      * contract exposes it as a number.
      *
      * @param  array<mixed>|null  $blob
@@ -369,7 +393,7 @@ class MonitorDataService
     }
 
     /**
-     * ISO 8601 date-time of MAX(monitor_data.created) for the server —
+     * ISO 8601 date-time of MAX(monitor_data.created) for the server -
      * when its monitor data was last collected (FR-011).
      *
      * @param  array<string, object>  $latest

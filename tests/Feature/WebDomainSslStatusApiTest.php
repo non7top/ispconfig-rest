@@ -14,7 +14,7 @@ use Tests\Support\TenantSchema;
 use Tests\TestCase;
 
 /**
- * Spec 022 — Let's Encrypt issuance outcome (GET /sites/web-domains/{id}/ssl/status).
+ * Spec 022 - Let's Encrypt issuance outcome (GET /sites/web-domains/{id}/ssl/status).
  *
  * Legacy: apache2_plugin.inc.php 1305-1330 requests the certificate while
  * processing the enabling change and reverts ssl_letsencrypt without a journal
@@ -152,7 +152,7 @@ class WebDomainSslStatusApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US1 — state
+    // US1 - state
     // ------------------------------------------------------------------
 
     public function test_requested_while_the_enabling_change_is_pending(): void
@@ -366,7 +366,7 @@ class WebDomainSslStatusApiTest extends TestCase
         $this->sslStatus(999_999)->assertStatus(404);
     }
     // ------------------------------------------------------------------
-    // US2 — failure reasons (letsencrypt.inc.php warnings in sys_log)
+    // US2 - failure reasons (letsencrypt.inc.php warnings in sys_log)
     // ------------------------------------------------------------------
 
     /**
@@ -488,6 +488,20 @@ class WebDomainSslStatusApiTest extends TestCase
             ->assertJsonPath('excluded_domains', ["www.{$domain}"]);
     }
 
+    public function test_issued_certificate_lists_wildcard_names_left_out_by_ispconfig_3_4(): void
+    {
+        $site = $this->site(['ssl' => 'y', 'ssl_letsencrypt' => 'y']);
+        $domain = (string) DB::table('web_domain')->where('domain_id', $site)->value('domain');
+        $entry = $this->enableEntry($site);
+        $this->processedUpTo($entry);
+        // letsencrypt.inc.php:429 of ISPConfig 3.4
+        $this->log("Wildcard domain *.{$domain} is not supported by the let's encrypt http challenge, so excluding it from let's encrypt request.", ['datalog_id' => $entry]);
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('state', 'issued')
+            ->assertJsonPath('excluded_domains', ["*.{$domain}"]);
+    }
+
     public function test_later_failure_of_an_issued_certificate_uses_rows_after_the_request(): void
     {
         [$site, $domain] = $this->failedRequest();
@@ -497,7 +511,7 @@ class WebDomainSslStatusApiTest extends TestCase
         $this->sslStatus($site)->assertOk()->assertJsonPath('failure.reason', 'issuance_failed');
     }
     // ------------------------------------------------------------------
-    // US3 — certificate details
+    // US3 - certificate details
     // ------------------------------------------------------------------
 
     /** @var array<int, string> */

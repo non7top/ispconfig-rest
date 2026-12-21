@@ -20,12 +20,12 @@ use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
  *
  *  - create: CRYPT-hashed password, sys_group creation (datalogged, exactly
  *    like legacy datalogInsert), sys_user control-panel login creation
- *    (plain INSERT — legacy does not datalog sys_user either; documented
+ *    (plain INSERT - legacy does not datalog sys_user either; documented
  *    Principle II exception), reseller ownership resolution, default server
  *    lists, template application;
  *  - update: sys_user username/password/language/modules sync, sys_group
  *    rename (datalogged like legacy), re-parenting between resellers;
- *  - delete: legacy client_del.php cascade — remove the client group from
+ *  - delete: legacy client_del.php cascade - remove the client group from
  *    the parent reseller's user, drop sys_group/sys_user (plain DELETEs,
  *    as legacy), datalog-delete every record owned by the client's group,
  *    then the client row itself.
@@ -104,7 +104,7 @@ class ClientService
 
         // Non-admin (reseller) creators cannot choose the parent: the new
         // client is always their own (spec 011 FR-018; parity
-        // client_edit.php:349-362 — legacy forces the reseller's client id
+        // client_edit.php:349-362 - legacy forces the reseller's client id
         // for non-admin sessions). Any payload value is overridden.
         $scope = $this->context->authScope();
 
@@ -131,7 +131,7 @@ class ClientService
 
         $clientId = (int) $client->getKey();
 
-        // Create the group for the client — datalogged, exactly like legacy
+        // Create the group for the client - datalogged, exactly like legacy
         // ($app->db->datalogInsert('sys_group', ...)).
         $groupId = $this->datalog->insertRecord('sys_group', 'groupid', [
             'name' => (string) $payload['username'],
@@ -310,7 +310,7 @@ class ClientService
      *
      *  1. remove the client's group from the parent reseller's user;
      *  2. plain-DELETE the client's sys_group and sys_user rows (legacy does
-     *     not datalog these — documented Principle II exception);
+     *     not datalog these - documented Principle II exception);
      *  3. datalog-delete every record owned by the client's group across the
      *     legacy table list (plus the web_traffic/mail_traffic rows that have
      *     no sys_groupid);
@@ -516,7 +516,8 @@ class ClientService
 
     /**
      * Legacy tform field defaults the DB cannot supply: added_date (today)
-     * and added_by (the acting interface user), language 'en'.
+     * and added_by (the acting interface user), language 'en', and created_at
+     * (the Unix time, as ISPConfig 3.4's client_edit.php sets it).
      *
      * @param  array<string, mixed>  $payload
      */
@@ -529,6 +530,8 @@ class ClientService
         if (! array_key_exists('added_by', $payload)) {
             $client->setAttribute('added_by', $this->context->username());
         }
+
+        $client->setAttribute('created_at', time());
 
         if (blank($client->getAttributes()['language'] ?? null)) {
             $client->setAttribute('language', 'en');
@@ -543,7 +546,7 @@ class ClientService
 
     /**
      * Create the control-panel sys_user for the client (legacy plain INSERT
-     * in client_edit.php/reseller_edit.php::onAfterInsert — not datalogged).
+     * in client_edit.php/reseller_edit.php::onAfterInsert - not datalogged).
      */
     protected function createSysUser(Client $client, int $groupId, bool $asReseller): void
     {
@@ -563,7 +566,7 @@ class ClientService
             'app_theme' => blank($attributes['usertheme'] ?? null) ? 'default' : (string) $attributes['usertheme'],
             'typ' => 'user',
             // Spec 019: canceled on create starts the login inactive
-            // (deviation — legacy ignores the flag on insert).
+            // (deviation - legacy ignores the flag on insert).
             'active' => ($attributes['canceled'] ?? 'n') === 'y' ? 0 : 1,
             'language' => (string) ($attributes['language'] ?? 'en'),
             'groups' => (string) $groupId,
@@ -573,7 +576,7 @@ class ClientService
     }
 
     /**
-     * Legacy auth.inc.php::add_group_to_user — append the group id to the
+     * Legacy auth.inc.php::add_group_to_user - append the group id to the
      * user's CSV `groups` column (plain UPDATE).
      */
     protected function addGroupToUser(int $userId, int $groupId): void
@@ -598,7 +601,7 @@ class ClientService
     }
 
     /**
-     * Legacy auth.inc.php::remove_group_from_user — drop the group id from
+     * Legacy auth.inc.php::remove_group_from_user - drop the group id from
      * the user's CSV `groups` column (plain UPDATE).
      */
     protected function removeGroupFromUser(int $userId, int $groupId): void
@@ -622,7 +625,7 @@ class ClientService
     }
 
     /**
-     * Interface module list written to sys_user.modules — legacy
+     * Interface module list written to sys_user.modules - legacy
      * $conf['interface_modules_enabled'] (config.inc.php default).
      */
     protected function interfaceModules(): string

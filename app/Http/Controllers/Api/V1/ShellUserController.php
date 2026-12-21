@@ -37,7 +37,7 @@ class ShellUserController extends Controller
     ) {}
 
     /**
-     * GET /sites/shell-users — `search` matches the stored (full) username.
+     * GET /sites/shell-users - `search` matches the stored (full) username.
      */
     public function index(Request $request): JsonResponse
     {
@@ -71,7 +71,7 @@ class ShellUserController extends Controller
     }
 
     /**
-     * POST /sites/shell-users — 201; datalog `i` with the prefixed
+     * POST /sites/shell-users - 201; datalog `i` with the prefixed
      * username, CRYPT password hash and parent-derived fields.
      */
     public function store(StoreShellUserRequest $request): JsonResponse
@@ -82,6 +82,7 @@ class ShellUserController extends Controller
         $prefix = $this->config->sitesPrefix('shelluser_prefix', $payload);
         $fullUsername = $prefix.$payload['username'];
         $this->assertPrefixedLength($fullUsername);
+        $this->assertSystemUsername($fullUsername);
         $this->assertUniqueUsername($fullUsername);
 
         if (array_key_exists('password', $payload) && ($payload['password'] === null || $payload['password'] === '')) {
@@ -108,7 +109,7 @@ class ShellUserController extends Controller
     }
 
     /**
-     * PUT /sites/shell-users/{id} — 200; the stored username keeps its
+     * PUT /sites/shell-users/{id} - 200; the stored username keeps its
      * original prefix; a parent change re-derives the fixed fields.
      */
     public function update(UpdateShellUserRequest $request, ShellUser $shellUser): JsonResponse
@@ -121,6 +122,7 @@ class ShellUserController extends Controller
             $this->assertPrefixedLength($fullUsername);
 
             if ($fullUsername !== $attributes['username']) {
+                $this->assertSystemUsername($fullUsername);
                 $this->assertUniqueUsername($fullUsername, (int) $shellUser->getKey());
             }
 
@@ -148,7 +150,7 @@ class ShellUserController extends Controller
     }
 
     /**
-     * DELETE /sites/shell-users/{id} — 204; datalog `d`.
+     * DELETE /sites/shell-users/{id} - 204; datalog `d`.
      */
     public function destroy(ShellUser $shellUser): Response
     {
@@ -176,7 +178,7 @@ class ShellUserController extends Controller
         // keys are refused when they try to set the credential the
         // installation does not accept (EnforcesSshAuthenticationMode), and an
         // accepted request of theirs must never destroy a credential that is
-        // already stored — that silent loss is what this spec removes.
+        // already stored - that silent loss is what this spec removes.
         if (! app(IspContext::class)->authScope()->isAdmin) {
             return $payload;
         }
@@ -200,6 +202,21 @@ class ShellUserController extends Controller
         if (strlen($fullUsername) > 32) {
             throw ValidationException::withMessages([
                 'username' => 'The prefixed username must not exceed 32 characters.',
+            ]);
+        }
+    }
+
+    /**
+     * The prefixed name must not be the name of a website user (web<N>) or
+     * start with . or - (ISPConfig 3.4 shell_user_edit.php; its server skips
+     * such accounts: server/lib/classes/system.inc.php is_allowed_user). A
+     * stored name that is not changed is kept.
+     */
+    protected function assertSystemUsername(string $fullUsername): void
+    {
+        if (preg_match('/^(web\d+$|[\.\-])/D', $fullUsername) === 1) {
+            throw ValidationException::withMessages([
+                'username' => 'This username is not allowed.',
             ]);
         }
     }

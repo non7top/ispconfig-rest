@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * nginx_plugin.inc.php 1374-1399 request the certificate while processing a
  * web_domain journal entry that enables ssl + ssl_letsencrypt (or changes the
  * domain / subdomain) and, when issuance fails, switch ssl_letsencrypt (and ssl
- * when it was off before) back off with plain UPDATEs — no journal entry. The
+ * when it was off before) back off with plain UPDATEs - no journal entry. The
  * outcome is therefore derived from the newest journal entry that requested or
  * switched off Let's Encrypt, its processing status (spec 015) and the current
  * flags (research R1, R2).
@@ -174,7 +174,9 @@ class LetsEncryptStatusService
     }
 
     /**
-     * Domains left out of an issued certificate (letsencrypt.inc.php:390).
+     * Domains left out of an issued certificate (letsencrypt.inc.php:390):
+     * names that do not point to the server, and on ISPConfig 3.4 wildcard
+     * names, which the HTTP challenge cannot cover (letsencrypt.inc.php:429).
      *
      * @param  array<string, mixed>  $raw
      * @return array<int, string>
@@ -188,6 +190,9 @@ class LetsEncryptStatusService
 
             if ($reason === 'domain_not_reachable' && $domain !== null) {
                 $domains[] = $domain;
+            } elseif (preg_match("/^Wildcard domain (\\S+) is not supported by the let's encrypt http challenge, so excluding it/i", trim((string) $message), $match)
+                && ($wildcard = $this->hostname($match[1])) !== null) {
+                $domains[] = $wildcard;
             }
         }
 

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Support\LegacyCrypt;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ClientApiTestCase;
+use Tests\Support\IspconfigSchema;
 
 class ClientApiTest extends ClientApiTestCase
 {
@@ -154,6 +155,45 @@ class ClientApiTest extends ClientApiTestCase
         $this->assertSame('1', $data['new']['web_servers']);
     }
 
+    public function test_create_ignores_the_removed_aps_limit_and_records_the_creation_time(): void
+    {
+        // ISPConfig 3.4 dropped client.limit_aps with the APS installer (upd_0109.sql); clients
+        // that still send it must neither fail nor write the column on ISPConfig 3.3.
+        $before = time();
+        $id = $this->postJson('/api/v1/clients', $this->validPayload(['limit_aps' => 5]), $this->authHeaders())
+            ->assertStatus(201)
+            ->assertJsonMissingPath('limit_aps')
+            ->json('id');
+
+        $row = (array) DB::table('client')->where('client_id', $id)->first();
+
+        if (IspconfigSchema::is34()) {
+            $this->assertArrayNotHasKey('limit_aps', $row);
+            $this->assertArrayNotHasKey('limit_aps', $this->datalogFor('client', 'i')['data']['new']);
+        } else {
+            // The 3.3 column keeps its default; the sent value is ignored.
+            $this->assertSame(-1, (int) $row['limit_aps']);
+        }
+
+        // created_at, as ISPConfig 3.4's client_edit.php sets it.
+        $this->assertGreaterThanOrEqual($before, (int) $row['created_at']);
+
+        $this->putJson("/api/v1/clients/{$id}", ['limit_aps' => 3, 'contact_name' => 'Jane Doe'], $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('contact_name', 'Jane Doe')
+            ->assertJsonMissingPath('limit_aps');
+    }
+
+    public function test_create_refuses_a_theme_that_is_not_a_folder_name(): void
+    {
+        $this->postJson('/api/v1/clients', $this->validPayload(['usertheme' => '../../etc']), $this->authHeaders())
+            ->assertStatus(422)
+            ->assertJsonStructure(['errors' => ['usertheme']]);
+
+        $this->postJson('/api/v1/clients', $this->validPayload(['usertheme' => 'classic']), $this->authHeaders())
+            ->assertStatus(201);
+    }
+
     public function test_create_provisions_sys_group_and_sys_user(): void
     {
         $id = $this->postJson('/api/v1/clients', $this->validPayload(), $this->authHeaders())
@@ -169,7 +209,7 @@ class ClientApiTest extends ClientApiTestCase
         $this->assertSame('groupid:'.$group->groupid, $groupLog->dbidx);
         $this->assertSame('johndoe', $groupData['new']['name']);
 
-        // sys_user: created as the control-panel login (plain INSERT — legacy
+        // sys_user: created as the control-panel login (plain INSERT - legacy
         // does not datalog sys_user either).
         $user = DB::table('sys_user')->where('client_id', $id)->first();
         $this->assertNotNull($user);
@@ -417,7 +457,7 @@ class ClientApiTest extends ClientApiTestCase
         $id = $this->seedClient(['username' => 'jdoe']);
         ['groupId' => $groupId] = $this->seedClientLogin($id, 'jdoe');
 
-        // A domain-module record owned by the client's group — part of the
+        // A domain-module record owned by the client's group - part of the
         // legacy client_del.php cascade.
         $domainId = (int) DB::table('domain')->insertGetId([
             'sys_userid' => 1,
@@ -437,7 +477,7 @@ class ClientApiTest extends ClientApiTestCase
         $this->assertDatabaseMissing('domain', ['domain_id' => $domainId]);
 
         // client + cascaded domain datalogged as 'd'; sys_group/sys_user are
-        // plain DELETEs (legacy parity — no datalog).
+        // plain DELETEs (legacy parity - no datalog).
         ['row' => $clientLog, 'data' => $clientData] = $this->datalogFor('client', 'd');
         $this->assertSame('client_id:'.$id, $clientLog->dbidx);
         $this->assertSame(['old', 'new'], array_keys($clientData));

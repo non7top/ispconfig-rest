@@ -4,10 +4,10 @@
 type: object
 description: |
   Let's Encrypt outcome of a website. `state`:
-  - `none` — Let's Encrypt is not enabled (or was switched off by the newest change);
-  - `requested` — the change enabling Let's Encrypt waits for the web server (`change_status` pending or stalled);
-  - `issued` — the server processed the request and Let's Encrypt is still enabled;
-  - `failed` — the server processed the request and switched Let's Encrypt off (issuance failed).
+  - `none` - Let's Encrypt is not enabled (or was switched off by the newest change);
+  - `requested` - the change enabling Let's Encrypt waits for the web server (`change_status` pending or stalled);
+  - `issued` - the server processed the request and Let's Encrypt is still enabled;
+  - `failed` - the server processed the request and switched Let's Encrypt off (issuance failed).
 additionalProperties: false
 required:
   - website_id
@@ -74,9 +74,9 @@ properties:
         type: string
         enum: [domain_not_reachable, issuance_failed, certificate_not_found, client_unavailable, unknown]
         description: |
-          `domain_not_reachable` — the domain(s) do not point to the server; `issuance_failed` — the certificate
-          authority refused; `certificate_not_found` — issued but not installed; `client_unavailable` — no ACME client
-          on the server; `unknown` — the server did not log a reason (log level above Warning).
+          `domain_not_reachable` - the domain(s) do not point to the server; `issuance_failed` - the certificate
+          authority refused; `certificate_not_found` - issued but not installed; `client_unavailable` - no ACME client
+          on the server; `unknown` - the server did not log a reason (log level above Warning).
         example: domain_not_reachable
       detail:
         type: string
@@ -90,7 +90,9 @@ properties:
         example: [shop.example.com]
   excluded_domains:
     type: array
-    description: Domains the server left out of an issued certificate because they did not point to it.
+    description: |
+      Domains the server left out of an issued certificate because they did not point to it, and on ISPConfig 3.4
+      wildcard names (`*.example.com`), which the HTTP challenge cannot cover.
     items:
       type: string
     example: []
