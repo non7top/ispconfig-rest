@@ -5,6 +5,8 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-21
+
 ### Added
 
 - Releases now publish an architecture-independent `.deb` (`ispconfig-rest_<version>_all.deb`) to a Sigstore-signed apt
@@ -62,6 +64,7 @@ the HTTP API remains under `/api/v1`.
 
 - `ispconfig-rest update --tag v1.7.0`. No migrations; the installer and the manager are unchanged.
 - Update the API before ISPConfig. For the order of the ISPConfig update, see the README of ispconfig-ansible.
+  The hosting extension supports ISPConfig 3.4 from 1.17.0.
 
 ## [1.6.0] - 2026-12-15
 
