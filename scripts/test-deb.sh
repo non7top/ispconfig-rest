@@ -12,7 +12,7 @@ image="${2:-php:8.3-cli}"
 version="$(basename "$deb" | sed -n 's/^ispconfig-rest_\(.*\)_all\.deb$/\1/p')"
 [ -n "$version" ] || { echo "not a ispconfig-rest_<version>_all.deb file: $deb" >&2; exit 1; }
 
-docker run --rm -v "$deb":/pkg/ispconfig-rest.deb:ro -e VERSION="$version" "$image" bash -euo pipefail -c '
+docker run --rm --label local.repo=non7top/ispconfig-rest --label "local.purpose=check the ispconfig-rest deb" --label local.lifecycle=disposable -v "$deb":/pkg/ispconfig-rest.deb:ro -e VERSION="$version" "$image" bash -euo pipefail -c '
 fail() { echo "FAIL: $*" >&2; exit 1; }
 check() { local what="$1"; shift; "$@" >/dev/null 2>&1 && echo "ok: $what" || fail "$what"; }
 mode() { [ "$(stat -c "%U:%G %a" "$1")" = "$2" ] || fail "$1 is $(stat -c "%U:%G %a" "$1"), expected $2"; echo "ok: $1 $2"; }
