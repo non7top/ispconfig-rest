@@ -5,6 +5,10 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.7.0-fork.1] - 2026-12-29
+
+Includes upstream 1.6.0 and 1.7.0.
+
 ### Added
 
 - Releases now publish an architecture-independent `.deb` (`ispconfig-rest_<version>_all.deb`) to a Sigstore-signed apt
