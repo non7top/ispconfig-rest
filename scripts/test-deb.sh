@@ -83,6 +83,13 @@ key="$(grep ^APP_KEY= /etc/ispconfig-rest/.env)"
 [ "$(grep ^APP_KEY= /etc/ispconfig-rest/.env)" = "$key" ] || fail "configure changed APP_KEY"
 [ "$(runuser -u ispconfig-rest -- php -r "require \"/usr/share/ispconfig-rest/vendor/autoload.php\"; echo Dotenv\\Dotenv::createArrayBacked(\"/etc/ispconfig-rest\")->load()[\"DB_PASSWORD\"];")" = "p\$w d" ] || fail "DB_PASSWORD does not round-trip"
 echo "ok: configure"
+printf "APP_TIMEZONE=Europe/Prague\nHAND_SET=kept\n" > /tmp/old.env
+rm /etc/ispconfig-rest/.env
+ispconfig-rest configure --import-env /tmp/old.env >/dev/null
+for line in APP_TIMEZONE=Europe/Prague HAND_SET=kept DB_CONNECTION=mysql; do
+  grep -qx "$line" /etc/ispconfig-rest/.env || fail "imported .env lacks $line"
+done
+echo "ok: an imported .env overlays the defaults"
 
 # updates belong to the package manager
 if ispconfig-rest update >/tmp/update.out 2>&1; then fail "update succeeded on a package install"; fi
