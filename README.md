@@ -65,13 +65,12 @@ EOF
 sudo apt-get update && sudo apt-get install ispconfig-rest
 ```
 
-3. Configure it. Copy the example environment file, then set `APP_KEY`, `APP_URL` and the database login (ISPConfig's
-   own runtime login is in `/usr/local/ispconfig/interface/lib/config.inc.php`). The application reads
-   `/etc/ispconfig-rest/.env` and writes only to `/var/log/ispconfig-rest` and `/var/cache/ispconfig-rest`:
+3. Configure it. This writes `/etc/ispconfig-rest/.env` with the database login from ISPConfig's own configuration and a
+   new `APP_KEY`. Running it again keeps the key and any setting you added. `--import-env` takes over the `.env` of an
+   earlier `install.sh` install. The application writes only to `/var/log/ispconfig-rest` and `/var/cache/ispconfig-rest`:
 
 ```bash
-sudo install -m 0640 -o root -g ispconfig-rest /usr/share/ispconfig-rest/env.example /etc/ispconfig-rest/.env
-php -r 'echo "base64:" . base64_encode(random_bytes(32)) . "\n";'   # the value for APP_KEY
+sudo ispconfig-rest configure --url https://panel.example.com:8090
 ```
 
 4. Serve it. Templates for the php-fpm pool and the Apache or nginx vhost are in

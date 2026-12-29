@@ -10,6 +10,7 @@
 #   ispconfig-rest update --branch main   switch to the stable branch and update
 #   ispconfig-rest update --tag v1.0.1    install a specific release (detached HEAD)
 #   ispconfig-rest update --db-admin-pass-file FILE   privileged login for pending migrations (also extension:*)
+#   ispconfig-rest configure [--url URL] [--timezone TZ] [--import-env FILE]   package installs: write the .env
 #   ispconfig-rest migrate [--check]      package installs: apply the API's pending migrations (--check exits 2 when some are pending)
 #   ispconfig-rest status                 service state, version, DB connectivity
 #   ispconfig-rest restart|start|stop     control the service
@@ -46,6 +47,13 @@ if [ -f "$STATE_FILE" ]; then
   . "$STATE_FILE"
 elif [ -f "$PACKAGE_DIR/PACKAGED" ]; then
   INSTALL_DIR="$PACKAGE_DIR"; RUN_USER="ispconfig-rest"
+  PHP_BIN="${ISPC_REST_PHP:-}"
+  # ISPConfig servers often keep an old PHP as the default `php` for their sites.
+  if [ -z "$PHP_BIN" ]; then
+    for candidate in php php8.5 php8.4 php8.3; do
+      if "$candidate" -r 'exit(PHP_VERSION_ID >= 80300 ? 0 : 1);' >/dev/null 2>&1; then PHP_BIN="$candidate"; break; fi
+    done
+  fi
 else
   die "Not installed: $STATE_FILE missing. Run install.sh first."
 fi
@@ -770,6 +778,76 @@ cmd_migrate() {
   )
 }
 
+# Values come from ISPConfig's interface configuration, read as text: root must not execute a file the panel user can edit.
+# Only the keys below are rewritten, so settings added by hand survive. The last line is for Salt's `stateful: True`.
+cmd_configure() {
+  need_root
+  [ -n "$PACKAGED" ] || die "configure is for package installs; install.sh writes this install's .env."
+  local url="" timezone="" import="" source tmp
+  while [ $# -gt 0 ]; do
+    [ $# -ge 2 ] && [ -n "$2" ] || die "Usage: ispconfig-rest configure [--url URL] [--timezone TZ] [--import-env FILE]"
+    case "$1" in
+      --url) url="$2";;
+      --timezone) timezone="$2";;
+      --import-env) import="$2";;
+      *) die "Unknown option: $1";;
+    esac
+    shift 2
+  done
+  [ -z "$timezone" ] || valid_timezone "$timezone" || die "Invalid --timezone '$timezone'."
+  source="$ENV_FILE"
+  if [ ! -f "$source" ]; then
+    source="${import:-$INSTALL_DIR/env.example}"
+    [ -f "$source" ] && [ ! -L "$source" ] || die "Cannot read $source."
+  fi
+  if [ -z "$timezone" ] && [ ! -f "$ENV_FILE" ] && [ -z "$import" ]; then
+    timezone="$(cat /etc/timezone 2>/dev/null || true)"
+    valid_timezone "$timezone" || timezone="UTC"
+  fi
+  tmp="$(mktemp "$(dirname "$ENV_FILE")/.env.XXXXXXXX")"
+  if ! ISPC_URL="$url" ISPC_TZ="$timezone" ISPC_HOSTNAME="$(hostname -f 2>/dev/null || hostname)" "$PHP_BIN" -r '
+    [, $config, $source, $tmp] = $argv;
+    $ispconfig = @file_get_contents($config);
+    $env = @file_get_contents($source);
+    if ($ispconfig === false || $env === false) { exit(1); }
+    $set = [];
+    foreach (["DB_HOST" => "host", "DB_PORT" => "port", "DB_DATABASE" => "database", "DB_USERNAME" => "user", "DB_PASSWORD" => "password"] as $name => $key) {
+      $found = preg_match("/^\s*\\\$conf\[\x27db_" . $key . "\x27\]\s*=\s*\x27((?:\\\\.|[^\x27\\\\])*)\x27\s*;/m", $ispconfig, $m);
+      $set[$name] = $found ? preg_replace("/\\\\([\x27\\\\])/", "$1", $m[1]) : "";
+    }
+    $set["DB_HOST"] = $set["DB_HOST"] ?: "localhost";
+    $set["DB_PORT"] = $set["DB_PORT"] ?: "3306";
+    if ($set["DB_DATABASE"] === "" || $set["DB_USERNAME"] === "" || $set["DB_USERNAME"] === "root") { exit(1); }
+    $current = fn (string $name) => preg_match("/^" . $name . "=(.*)$/m", $env, $m) ? trim($m[1], "\"\x27 ") : "";
+    if ($current("APP_KEY") === "") { $set["APP_KEY"] = "base64:" . base64_encode(random_bytes(32)); }
+    if (getenv("ISPC_URL") !== "") { $set["APP_URL"] = getenv("ISPC_URL"); }
+    elseif ($current("APP_URL") === "") { $set["APP_URL"] = "https://" . getenv("ISPC_HOSTNAME") . ":8090"; }
+    if (getenv("ISPC_TZ") !== "") { $set["APP_TIMEZONE"] = getenv("ISPC_TZ"); }
+    foreach ($set as $name => $value) {
+      $quoted = preg_match("/^[A-Za-z0-9_.:\/+=-]*$/", $value) ? $value : "\"" . addcslashes($value, "\\\"$") . "\"";
+      $line = $name . "=" . $quoted;
+      $env = preg_replace_callback("/^" . $name . "=.*$/m", fn () => $line, $env, -1, $count);
+      if ($count === 0) { $env = rtrim($env, "\n") . "\n" . $line . "\n"; }
+    }
+    exit(file_put_contents($tmp, $env) === strlen($env) ? 0 : 1);
+  ' -- "$ISPCONFIG_CONFIG" "$source" "$tmp"; then
+    rm -f -- "$tmp"
+    die "Cannot configure: check the runtime database login in $ISPCONFIG_CONFIG (it must not be root)."
+  fi
+  if cmp -s "$tmp" "$ENV_FILE"; then
+    rm -f -- "$tmp"
+    set_env_owner "$ENV_FILE"
+    echo "changed=no"
+    return 0
+  fi
+  set_env_owner "$tmp"
+  mv -f -- "$tmp" "$ENV_FILE"
+  # A cached configuration would keep the old values.
+  run_as "$PHP_BIN" artisan config:clear >/dev/null 2>&1 || warn "Could not clear the configuration cache."
+  echo "changed=yes"
+}
+set_env_owner(){ chown "root:$RUN_USER" "$1"; chmod 0640 "$1"; }
+
 cmd_key_create()    { need_root; shift || true; run_as "$PHP_BIN" artisan api:key:create "$@"; }
 cmd_doctor()       { need_root; shift || true; run_as "$PHP_BIN" artisan ispconfig:doctor "$@"; }
 cmd_key_list()      { need_root; shift || true; run_as "$PHP_BIN" artisan api:key:list "$@"; }
@@ -820,6 +898,7 @@ case "${1:-}" in
   logs)          shift; cmd_logs "$@";;
   doctor)        cmd_doctor "$@";;
   migrate)       shift; cmd_migrate "$@";;
+  configure)     shift; cmd_configure "$@";;
   key:create)    cmd_key_create "$@";;
   key:list)      cmd_key_list "$@";;
   key:revoke)    cmd_key_revoke "$@";;
@@ -831,7 +910,7 @@ case "${1:-}" in
   artisan)       cmd_artisan "$@";;
   uninstall)     cmd_uninstall;;
   ""|help|-h|--help)
-    grep '^#' "$0" | sed -n '3,26p' | sed 's/^# \{0,1\}//'
+    grep '^#' "$0" | sed -n '3,27p' | sed 's/^# \{0,1\}//'
     extension_help;;
   *) dispatch_extension_command "$@" || die "Unknown command: $1 (try 'ispconfig-rest help')";;
 esac

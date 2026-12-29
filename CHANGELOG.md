@@ -15,6 +15,8 @@ the HTTP API remains under `/api/v1`.
   (`ISPC_REST_DB_ADMIN_USER` and `ISPC_REST_DB_ADMIN_PASS`, or `--db-admin-*`), and `php artisan ispconfig:migrate` is the
   idempotent command behind it. The application reads its environment file from `/etc/ispconfig-rest/.env` when that
   file exists.
+- `ispconfig-rest configure` for package installs writes that file from ISPConfig's database login, keeping `APP_KEY` and
+  hand-added settings on later runs. A package install also picks a PHP 8.3+ binary when `php` is older.
 - Releases now ship a prebuilt tarball per PHP minor (8.3, 8.4, 8.5), with a `.sha256` file, build provenance
   attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
   Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.

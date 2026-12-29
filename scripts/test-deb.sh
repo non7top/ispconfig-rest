@@ -62,6 +62,22 @@ logfile="$(grep -rl deb-test /var/log/ispconfig-rest || true)"
 echo "ok: the log was written to $logfile as ispconfig-rest"
 [ -z "$(find /usr/share/ispconfig-rest -newer /pkg/ispconfig-rest.deb -type f)" ] || fail "something was written into the tree"
 
+# configure writes the .env from the ISPConfig configuration and is idempotent
+rm /etc/ispconfig-rest/.env
+mkdir -p /usr/local/ispconfig/interface/lib
+cat > /usr/local/ispconfig/interface/lib/config.inc.php <<"PHP"
+<?php
+$conf["unused"] = 1;
+PHP
+printf "%b\n" "\$conf[\x27db_database\x27] = \x27dbispconfig\x27;" "\$conf[\x27db_user\x27] = \x27ispconfig\x27;" "\$conf[\x27db_password\x27] = \x27p\$w d\x27;" >> /usr/local/ispconfig/interface/lib/config.inc.php
+[ "$(ispconfig-rest configure --url https://panel.example:8090)" = "changed=yes" ] || fail "configure did not write the .env"
+mode /etc/ispconfig-rest/.env root:ispconfig-rest\ 640
+key="$(grep ^APP_KEY= /etc/ispconfig-rest/.env)"
+[ "$(ispconfig-rest configure)" = "changed=no" ] || fail "configure is not idempotent"
+[ "$(grep ^APP_KEY= /etc/ispconfig-rest/.env)" = "$key" ] || fail "configure changed APP_KEY"
+[ "$(runuser -u ispconfig-rest -- php -r "require \"/usr/share/ispconfig-rest/vendor/autoload.php\"; echo Dotenv\\Dotenv::createArrayBacked(\"/etc/ispconfig-rest\")->load()[\"DB_PASSWORD\"];")" = "p\$w d" ] || fail "DB_PASSWORD does not round-trip"
+echo "ok: configure"
+
 # updates belong to the package manager
 if ispconfig-rest update >/tmp/update.out 2>&1; then fail "update succeeded on a package install"; fi
 grep -q "apt" /tmp/update.out || fail "update does not point to apt"

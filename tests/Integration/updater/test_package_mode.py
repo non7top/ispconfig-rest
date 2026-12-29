@@ -24,6 +24,7 @@ class PackageModeTests(unittest.TestCase):
         self.scratch.mkdir()
         self.stub('runuser', '#!/bin/sh\nshift 3\nexec "$@"\n')
         self.stub('php', '#!/bin/bash\n'
+                         '[ "$1" = -r ] && exit 0\n'
                          '{ printf "args=%s\\n" "$*"; printf "user=%s\\npass=%s\\nlog=%s\\ncache=%s\\ncwd=%s\\n" '
                          '"$DB_USERNAME" "$DB_PASSWORD" "$LOG_CHANNEL" "$APP_PACKAGES_CACHE" "$PWD"; } > "$OUT"\n'
                          'exit "${STUB_EXIT:-0}"\n')
@@ -100,6 +101,12 @@ class PackageModeTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('Invalid ISPC_REST_DB_ADMIN_USER', result.stderr)
         self.assertFalse(self.out.exists())
+
+    def test_configure_is_for_package_installs_only(self):
+        state = 'INSTALL_DIR="' + str(self.tree) + '"\nRUN_USER="nobody"\n'
+        result = self.run_manager(self.manager(packaged=False, state=state), 'configure')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('install.sh', result.stderr)
 
     def test_migrate_is_for_package_installs_only(self):
         state = 'INSTALL_DIR="' + str(self.tree) + '"\nRUN_USER="nobody"\n'
