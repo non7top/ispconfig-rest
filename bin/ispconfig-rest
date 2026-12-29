@@ -796,20 +796,31 @@ cmd_configure() {
   done
   [ -z "$timezone" ] || valid_timezone "$timezone" || die "Invalid --timezone '$timezone'."
   source="$ENV_FILE"
-  if [ ! -f "$source" ]; then
-    source="${import:-$INSTALL_DIR/env.example}"
-    [ -f "$source" ] && [ ! -L "$source" ] || die "Cannot read $source."
+  if [ -f "$source" ]; then
+    import=""
+  else
+    source="$INSTALL_DIR/env.example"
+    [ -z "$import" ] || { [ -f "$import" ] && [ ! -L "$import" ]; } || die "Cannot read $import."
   fi
-  if [ -z "$timezone" ] && [ ! -f "$ENV_FILE" ] && [ -z "$import" ]; then
+  if [ -z "$timezone" ] && [ ! -f "$ENV_FILE" ] && ! grep -qs '^APP_TIMEZONE=' "$import"; then
     timezone="$(cat /etc/timezone 2>/dev/null || true)"
     valid_timezone "$timezone" || timezone="UTC"
   fi
   tmp="$(mktemp "$(dirname "$ENV_FILE")/.env.XXXXXXXX")"
   if ! ISPC_URL="$url" ISPC_TZ="$timezone" ISPC_HOSTNAME="$(hostname -f 2>/dev/null || hostname)" "$PHP_BIN" -r '
-    [, $config, $source, $tmp] = $argv;
+    [, $config, $source, $tmp, $import] = $argv;
     $ispconfig = @file_get_contents($config);
     $env = @file_get_contents($source);
     if ($ispconfig === false || $env === false) { exit(1); }
+    $put = function (string $name, string $line) use (&$env) {
+      $env = preg_replace_callback("/^" . $name . "=.*$/m", fn () => $line, $env, -1, $count);
+      if ($count === 0) { $env = rtrim($env, "\n") . "\n" . $line . "\n"; }
+    };
+    // An earlier .env overlays the packaged defaults, so settings it lacks keep their default.
+    if ($import !== "") {
+      preg_match_all("/^([A-Z0-9_]+)=.*$/m", (string) file_get_contents($import), $lines, PREG_SET_ORDER);
+      foreach ($lines as [$line, $name]) { $put($name, $line); }
+    }
     $set = [];
     foreach (["DB_HOST" => "host", "DB_PORT" => "port", "DB_DATABASE" => "database", "DB_USERNAME" => "user", "DB_PASSWORD" => "password"] as $name => $key) {
       $found = preg_match("/^\s*\\\$conf\[\x27db_" . $key . "\x27\]\s*=\s*\x27((?:\\\\.|[^\x27\\\\])*)\x27\s*;/m", $ispconfig, $m);
@@ -825,12 +836,10 @@ cmd_configure() {
     if (getenv("ISPC_TZ") !== "") { $set["APP_TIMEZONE"] = getenv("ISPC_TZ"); }
     foreach ($set as $name => $value) {
       $quoted = preg_match("/^[A-Za-z0-9_.:\/+=-]*$/", $value) ? $value : "\"" . addcslashes($value, "\\\"$") . "\"";
-      $line = $name . "=" . $quoted;
-      $env = preg_replace_callback("/^" . $name . "=.*$/m", fn () => $line, $env, -1, $count);
-      if ($count === 0) { $env = rtrim($env, "\n") . "\n" . $line . "\n"; }
+      $put($name, $name . "=" . $quoted);
     }
     exit(file_put_contents($tmp, $env) === strlen($env) ? 0 : 1);
-  ' -- "$ISPCONFIG_CONFIG" "$source" "$tmp"; then
+  ' -- "$ISPCONFIG_CONFIG" "$source" "$tmp" "$import"; then
     rm -f -- "$tmp"
     die "Cannot configure: check the runtime database login in $ISPCONFIG_CONFIG (it must not be root)."
   fi
