@@ -5,8 +5,6 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
-## [1.7.0] - 2026-12-21
-
 ### Added
 
 - Releases now publish an architecture-independent `.deb` (`ispconfig-rest_<version>_all.deb`) to a Sigstore-signed apt
@@ -22,6 +20,11 @@ the HTTP API remains under `/api/v1`.
 - Releases now ship a prebuilt tarball per PHP minor (8.3, 8.4, 8.5), with a `.sha256` file, build provenance
   attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
   Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.
+
+## [1.7.0] - 2026-12-21
+
+### Added
+
 - ISPConfig 3.4 support. The API works with ISPConfig 3.3 and 3.4 databases, also while the servers of an installation
   are updated one after the other.
 
