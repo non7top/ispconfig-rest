@@ -36,6 +36,12 @@ rm -rf /var/cache/ispconfig-rest
 dpkg -i /pkg/ispconfig-rest.deb >/dev/null
 mode /var/cache/ispconfig-rest/bootstrap ispconfig-rest:ispconfig-rest\ 750
 
+# an upgrade drops what the previous version cached
+: > /var/cache/ispconfig-rest/bootstrap/config.php
+dpkg -i /pkg/ispconfig-rest.deb >/dev/null
+[ ! -e /var/cache/ispconfig-rest/bootstrap/config.php ] || fail "a reinstall kept the cached configuration"
+echo "ok: a reinstall drops the cached bootstrap files"
+
 # the application boots as the service user from a read-only tree with the .env in /etc
 sed -e "s|^APP_KEY=.*|APP_KEY=base64:$(head -c32 /dev/zero | base64)|" -e "s|^DB_CONNECTION=.*|DB_CONNECTION=sqlite|" -e "s|^DB_DATABASE=.*|DB_DATABASE=:memory:|" \
   /usr/share/ispconfig-rest/env.example > /etc/ispconfig-rest/.env
