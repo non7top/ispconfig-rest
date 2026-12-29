@@ -1,12 +1,12 @@
 # ISPConfig REST API
 
-A modern, contract-first REST API for [ISPConfig 3.3](https://www.ispconfig.org/), built on Laravel 12. It exposes ISPConfig's full administration surface — clients, DNS, mail, sites, servers, monitoring, and system configuration — as ~270 industry-standard REST endpoints, while remaining a first-class citizen of ISPConfig's own change-management system.
+A modern, contract-first REST API for [ISPConfig 3.3 and 3.4](https://www.ispconfig.org/), built on Laravel 12. It exposes ISPConfig's full administration surface - clients, DNS, mail, sites, servers, monitoring, and system configuration - as ~270 industry-standard REST endpoints, while remaining a first-class citizen of ISPConfig's own change-management system.
 
 ## How it works
 
 The API connects directly to ISPConfig's `dbispconfig` MySQL database, but **never modifies ISPConfig tables directly**. Every write is journaled through ISPConfig's `sys_datalog` table in the exact byte format the legacy interface produces, so ISPConfig's server daemons pick up and apply changes precisely as if they came from the built-in panel. Behavioral parity with the legacy interface (validation rules, derived fields, side effects, cascades) is reverse-engineered from the ISPConfig source and enforced by tests.
 
-The OpenAPI 3 contract in [`api/`](api/) is the source of truth — the PHP implements it, not the other way around. Explore it live at `/api/documentation` (Swagger UI).
+The OpenAPI 3 contract in [`api/`](api/) is the source of truth - the PHP implements it, not the other way around. Explore it live at `/api/documentation` (Swagger UI).
 
 See the [changelog](CHANGELOG.md) for release notes and upgrade requirements.
 
@@ -14,7 +14,9 @@ See the [changelog](CHANGELOG.md) for release notes and upgrade requirements.
 
 - PHP ≥ 8.3
 - Composer
-- Network access to an ISPConfig 3.3 MySQL database (`dbispconfig`) — reverse-engineered against 3.3.0p1, validated live against 3.3.1p1. The supported schema level (`server.dbversion`) and release are declared in [`ISPCONFIG_COMPAT`](ISPCONFIG_COMPAT); while the database is below it, writes are refused (reads keep working). The installer and `ispconfig-rest update` refuse to install a version whose declared level the database does not meet, before anything is replaced. Run ISPConfig's updater to fix it.
+- Network access to an ISPConfig 3.3 or 3.4 MySQL database (`dbispconfig`) - reverse-engineered against 3.3.0p1,
+  validated live against 3.3.1p1 and 3.3.2p1, tested against the schemas of 3.3.2p1 and 3.4.0.
+  The supported schema level (`server.dbversion`) and release are declared in [`ISPCONFIG_COMPAT`](ISPCONFIG_COMPAT); while the database is below it, writes are refused (reads keep working). The installer and `ispconfig-rest update` refuse to install a version whose declared level the database does not meet, before anything is replaced. Run ISPConfig's updater to fix it.
 
 ## Extensions
 
@@ -98,7 +100,7 @@ gh attestation verify ispconfig-rest_<version>_all.deb --repo non7top/ispconfig-
 
 ## Guided installer (install.sh)
 
-Where you want the web server, php-fpm pool and firewall wired up for you, run the installer on your existing ISPConfig 3.3 host and it wires everything up:
+Where you want the web server, php-fpm pool and firewall wired up for you, run the installer on your existing ISPConfig 3.3 or 3.4 host and it wires everything up:
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/FELDSAM-INC/ispconfig-rest/main/install.sh | sudo bash
@@ -108,9 +110,9 @@ What it does:
 
 - **Reads the runtime database credentials** from ISPConfig's own config
   (`/usr/local/ispconfig/interface/lib/config.inc.php`).
-- **Creates the API-owned `api_keys` table using a privileged (root) DB login** —
+- **Creates the API-owned `api_keys` table using a privileged (root) DB login** -
   by default MySQL root over the local unix socket, exactly as ISPConfig's own
-  installer does — so the runtime user needs no `CREATE` right and nothing about
+  installer does - so the runtime user needs no `CREATE` right and nothing about
   ISPConfig is modified. If root needs a password, use `--db-admin-pass-file`
   with a root-owned mode-0600 file containing one password line. Runtime overrides
   can use `--db-pass-file`; interactive runtime passwords use a hidden prompt.
@@ -119,7 +121,7 @@ What it does:
   is accepted only for privileged migrations, never as the runtime account.
 - **Detects your web server** (Apache or nginx) and creates a **dedicated
   php-fpm pool plus an isolated web-server instance** on its own HTTPS port (default 8090) that
-  **reuses the ISPConfig panel SSL certificate** (`ispserver.crt`/`.key`/`.bundle`) —
+  **reuses the ISPConfig panel SSL certificate** (`ispserver.crt`/`.key`/`.bundle`) -
   the same php-fpm serving model ISPConfig uses for its own sites. The vhost is
   standalone under `ispconfig-rest-web.service`, with its own configuration, PID and logs.
   Its workers use the API account and connect to a mode-0600 FPM socket. Only `public/index.php`
@@ -127,12 +129,12 @@ What it does:
   ISPConfig's interface (8080), apps (8081) and tenant vhosts keep their own services. Both web-server modes require
   php-fpm and use the dedicated `ispconfig-rest` account by default. Never share
   the API account with other sites or tenant code; it can read the API's database credentials.
-- **Opens the port in ISPConfig's own firewall** — it adds the port to the
+- **Opens the port in ISPConfig's own firewall** - it adds the port to the
   server's `firewall` record through the datalog, so ISPConfig's firewall plugin
   (bastille/ufw) reconfigures natively. It never creates a firewall record where
   none exists (that would restrict the firewall to only this port); if ISPConfig
   isn't managing the firewall it falls back to an active ufw/firewalld.
-- **Aligns the API timezone with the server** — `APP_TIMEZONE` follows the system
+- **Aligns the API timezone with the server** - `APP_TIMEZONE` follows the system
   timezone, because ISPConfig writes traffic dates in local time; `--timezone TZ` sets it
   explicitly. `ispconfig-rest update` keeps an automatically chosen timezone in sync (after upgrading
   from a release without it, run `update` twice) and `ispconfig-rest status` shows it.
@@ -140,7 +142,7 @@ What it does:
 - **Optionally installs extensions** with `--extension hosting` (or `hosting@v1.0.0`), whose tables are
   created with the same privileged login.
 
-Every prompt has a flag and `ISPC_REST_*` env var for unattended installs — see
+Every prompt has a flag and `ISPC_REST_*` env var for unattended installs - see
 `sudo ./install.sh --help`. Reference templates live in [`deploy/`](deploy/):
 [Isolated Apache configuration](deploy/apache-vhost.conf.example),
 [Isolated nginx configuration](deploy/nginx-vhost.conf.example),
@@ -203,7 +205,7 @@ rejected. Updates preserve local edits and reject divergent local commits.
 Untracked runtime files such as `.env` and `.composer/` are preserved.
 
 **Updating an older manager:** install the verified v1.4.1 manager before using these
-security checks. Versions v1.0.2–v1.4.0 inferred channels from the writable checkout;
+security checks. Versions v1.0.2-v1.4.0 inferred channels from the writable checkout;
 v1.4.1 uses root-owned channel state and explicit flags. See the [release upgrade
 notes](CHANGELOG.md) for migrating existing web services and runtime identities.
 
@@ -219,7 +221,7 @@ php artisan key:generate
 Edit `.env` with your ISPConfig database credentials (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`), then create the API's own key table and mint a key:
 
 ```bash
-php artisan migrate            # creates API-owned tables only — ISPConfig tables are never migrated
+php artisan migrate            # creates API-owned tables only - ISPConfig tables are never migrated
 php artisan api:key:create "my integration"
 ```
 
@@ -239,8 +241,8 @@ For local development, setting `API_DEV_KEY` in `.env` enables a fixed key that 
 
 Each key is bound to an ISPConfig user, and access follows ISPConfig's own `sys_perm_*` model:
 
-- A key for the **admin** user (`sys_userid` 1) has unrestricted access — the default when you mint a key without `--client-id`.
-- A key bound to a **client or reseller** (`php artisan api:key:create "label" --client-id=N`) sees and mutates only the rows that user's AUTHSQL grants (own rows, rows in its groups, world-readable rows). Rows it cannot read return `404`; rows it can read but not modify return `403`. The admin-only modules — `servers`, `system`, `monitor`, and `resellers` — return `403` in full. On create, the key's identity is stamped onto the row; client-supplied `sys_userid`/`sys_groupid` values are ignored.
+- A key for the **admin** user (`sys_userid` 1) has unrestricted access - the default when you mint a key without `--client-id`.
+- A key bound to a **client or reseller** (`php artisan api:key:create "label" --client-id=N`) sees and mutates only the rows that user's AUTHSQL grants (own rows, rows in its groups, world-readable rows). Rows it cannot read return `404`; rows it can read but not modify return `403`. The admin-only modules - `servers`, `system`, `monitor`, and `resellers` - return `403` in full. On create, the key's identity is stamped onto the row; client-supplied `sys_userid`/`sys_groupid` values are ignored.
 
 Scoped keys are also bound by their client's **resource limits** (`client.limit_*`): creating past a booked cap (e.g. `limit_maildomain`, or `limit_dns_record` for DNS records counted by the account's group) returns `403`, and quota-sum limits (mailbox/web/database quota) are enforced on create and update. Resellers are additionally capped by their own limits. Admin keys are unaffected.
 
@@ -263,13 +265,13 @@ The capabilities further carry `sites`: the name prefixes new databases, databas
 
 `GET /api/v1/me/hosting-addresses` gives a panel what it needs to point domains at the hosting: per web and mail server of the account the public IPv4 and IPv6 addresses for A and AAAA records (the server's addresses shared with all clients or dedicated to this client; private, loopback, link-local and reserved addresses and other clients' dedicated addresses are never listed) and the mail server name for MX records, plus for each DNS server the name servers to hand to a registrar (the server and its mirrors, then the installation's external DNS servers, as ISPConfig's zone import composes them). Reseller keys may pass `client_id` for one of their clients; admin keys must pass it.
 
-`GET /api/v1/me/hosting-links` returns the two tool addresses a panel offers next to databases and FTP accounts: the database administration address per database server of the account (the installation's `phpmyadmin_url` with `[SERVERNAME]` resolved — a `[DATABASENAME]` placeholder is left for the consumer to replace with the database's own prefixed name), and the web file manager address verbatim (`webftp_url`). Each part carries `available`, which follows the interface's own switch (`dblist_phpmyadmin_link`) and whether an address is configured, so a panel hides a button instead of showing a dead link. No other system configuration becomes readable for scoped keys.
+`GET /api/v1/me/hosting-links` returns the two tool addresses a panel offers next to databases and FTP accounts: the database administration address per database server of the account (the installation's `phpmyadmin_url` with `[SERVERNAME]` resolved - a `[DATABASENAME]` placeholder is left for the consumer to replace with the database's own prefixed name), and the web file manager address verbatim (`webftp_url`). Each part carries `available`, which follows the interface's own switch (`dblist_phpmyadmin_link`) and whether an address is configured, so a panel hides a button instead of showing a dead link. No other system configuration becomes readable for scoped keys.
 
-DNS zones and records follow the panel's own rules (spec 033): the dynamic update ACL (`update_acl`) can only be set with an administrator key, and renaming a zone (`origin`) needs an administrator or reseller key — a scoped key that changes either gets `422` with `error_types.<field>` = `feature-not-allowed`, while re-sending the stored value is accepted (`xfer`, `also_notify` and the DNSSEC fields stay writable for every key). For every key type the API also refuses, as the ISPConfig forms do, an identical MX, TLSA or DKIM record in the zone and a second SPF record for the same name.
+DNS zones and records follow the panel's own rules (spec 033): the dynamic update ACL (`update_acl`) can only be set with an administrator key, and renaming a zone (`origin`) needs an administrator or reseller key - a scoped key that changes either gets `422` with `error_types.<field>` = `feature-not-allowed`, while re-sending the stored value is accepted (`xfer`, `also_notify` and the DNSSEC fields stay writable for every key). For every key type the API also refuses, as the ISPConfig forms do, an identical MX, TLSA or DKIM record in the zone and a second SPF record for the same name.
 
-`GET /api/v1/dns/zone-templates` lists the zone templates the DNS wizard offers: every key sees the templates marked visible, whoever owns them, exactly as the ISPConfig wizard does, while `/api/v1/dns/templates` keeps its row-level scoping and administrator-only writes. `POST /api/v1/dns/soa/from-template` expands one of them into a complete zone — placeholders replaced, the zone written inactive, every template record created, then the zone activated — in one transaction and one `X-Change-Set-Id`. Every placeholder the template declares must be supplied (legacy writes a literal `{IP}` into the zone when one is missing), and the account's DNS zone and DNS record limits are both enforced for the whole batch before anything is written, unlike the ISPConfig wizard, which checks only the zone limit. `dkim` adds the published DKIM record of the domain's mail domain when the key can read one, and `dnssec` creates the zone with signing requested.
+`GET /api/v1/dns/zone-templates` lists the zone templates the DNS wizard offers: every key sees the templates marked visible, whoever owns them, exactly as the ISPConfig wizard does, while `/api/v1/dns/templates` keeps its row-level scoping and administrator-only writes. `POST /api/v1/dns/soa/from-template` expands one of them into a complete zone - placeholders replaced, the zone written inactive, every template record created, then the zone activated - in one transaction and one `X-Change-Set-Id`. Every placeholder the template declares must be supplied (legacy writes a literal `{IP}` into the zone when one is missing), and the account's DNS zone and DNS record limits are both enforced for the whole batch before anything is written, unlike the ISPConfig wizard, which checks only the zone limit. `dkim` adds the published DKIM record of the domain's mail domain when the key can read one, and `dnssec` creates the zone with signing requested.
 
-`GET /api/v1/dns/soa/{id}/dnssec` reports whether a zone is signed and returns the DS record its registrar needs — parsed out of the notes ISPConfig's DNS server writes — together with the published DNSKEY records. `state` is `off`, `pending`, `signed`, or `unavailable` when the zone's DNS server is mirrored: ISPConfig signs on the master only, so the panel hides DNSSEC there and the API refuses to switch it on, with `422` and `error_types.dnssec_wanted` = `feature-not-allowed` (switching it off, and re-sending the stored value, stay accepted). Signing is still switched with `PUT /api/v1/dns/soa/{id}` and `dnssec_wanted`; switching it off keeps the keys ISPConfig generated, so the DS record stays valid if it is switched back on. The raw `dnssec_info` column is returned to administrator keys only — on PowerDNS installations it carries a log of the commands the server ran, so client and reseller keys get `null` and read the parsed records instead.
+`GET /api/v1/dns/soa/{id}/dnssec` reports whether a zone is signed and returns the DS record its registrar needs - parsed out of the notes ISPConfig's DNS server writes - together with the published DNSKEY records. `state` is `off`, `pending`, `signed`, or `unavailable` when the zone's DNS server is mirrored: ISPConfig signs on the master only, so the panel hides DNSSEC there and the API refuses to switch it on, with `422` and `error_types.dnssec_wanted` = `feature-not-allowed` (switching it off, and re-sending the stored value, stay accepted). Signing is still switched with `PUT /api/v1/dns/soa/{id}` and `dnssec_wanted`; switching it off keeps the keys ISPConfig generated, so the DS record stays valid if it is switched back on. The raw `dnssec_info` column is returned to administrator keys only - on PowerDNS installations it carries a log of the commands the server ran, so client and reseller keys get `null` and read the parsed records instead.
 
 Customer keys can choose the spam filter level of their mailboxes and mail domains: `PUT /api/v1/mail/users/{id}/spamfilter` with `policy_id` (0 = inherit) and `POST`/`PUT /api/v1/mail/domains` with `spamfilter_policy_id` (0 = no policy); both are also returned on reads. Only levels listed by `GET /api/v1/mail/spamfilter/policies` for that key are accepted. The level is stored in the mailbox's or domain's spam filter user row, as ISPConfig does.
 
@@ -319,9 +321,9 @@ cache. This exposes only the login URL, without credentials or other ISPConfig c
 
 ## Conventions
 
-- **Lists**: `GET /api/v1/{module}/{resource}?limit=25&offset=0&sort=domain&order=asc` returns `{ "data": [...], "meta": { "total", "limit", "offset" } }`. Unknown query parameters are rejected with `400` — filters are never silently ignored.
-- **Errors**: RFC 9457 `application/problem+json` — `{ "type", "title", "status", "detail" }`, plus an `errors` map on validation failures (`422`).
-- **Problem types**: refusals an integration acts on carry a stable `type` URI instead of `about:blank` (spec 023, [docs/problems.md](docs/problems.md)): `…/docs/problems.md#account-locked`, `#limit-reached` and `#quota-exceeded` (403, with a `limit` member — `name`, `scope`, `max`, `used`, plus `unit` and `requested` for quotas), `#feature-not-allowed` (403, with `feature`, the client limit column) and `#validation-failed` (422), whose `error_types` map marks fields refused as `feature-not-allowed` or `server-not-assigned`. Status codes, titles and details are unchanged; compare the `type`, not the text.
+- **Lists**: `GET /api/v1/{module}/{resource}?limit=25&offset=0&sort=domain&order=asc` returns `{ "data": [...], "meta": { "total", "limit", "offset" } }`. Unknown query parameters are rejected with `400` - filters are never silently ignored.
+- **Errors**: RFC 9457 `application/problem+json` - `{ "type", "title", "status", "detail" }`, plus an `errors` map on validation failures (`422`).
+- **Problem types**: refusals an integration acts on carry a stable `type` URI instead of `about:blank` (spec 023, [docs/problems.md](docs/problems.md)): `…/docs/problems.md#account-locked`, `#limit-reached` and `#quota-exceeded` (403, with a `limit` member - `name`, `scope`, `max`, `used`, plus `unit` and `requested` for quotas), `#feature-not-allowed` (403, with `feature`, the client limit column) and `#validation-failed` (422), whose `error_types` map marks fields refused as `feature-not-allowed` or `server-not-assigned`. Status codes, titles and details are unchanged; compare the `type`, not the text.
 - **Incompatible ISPConfig schema**: a missing table or column, or a schema level below `ISPCONFIG_COMPAT`, is a `500` problem of type `.../docs/problems.md#incompatible-ispconfig-schema` naming only the table and column, or the found and required levels (never SQL). Writes are refused before any row is created.
 - **Status codes**: `200` read/update, `201` create, `204` delete, `400/401/404/409/422` as problem+json.
 - **Probes and status**: `GET /livez` and `GET /readyz` (unauthenticated, per-check states only; `readyz` is `503` when the database, the schema level or the migrations fail; `/up` is the framework's own check) and, for administrator keys, `GET /api/v1/status` with the installed release and the levels behind it. `readyz` also reports `logging` (`degraded` when the log file cannot be written; it never fails readiness).
@@ -342,15 +344,15 @@ cache. This exposes only the login URL, without credentials or other ISPConfig c
 | `servers` | servers, per-section server config, firewall, IP addresses, IP mappings, PHP versions |
 | `system` | global config panels, directive snippets, DNS CAA policies, resync |
 | `changes` | processing status of journaled writes: change sets, pending/failed list, record view (every key) |
-| `me` | what the calling key's account is and may do: identity, assigned servers, capabilities, PHP versions, mail settings, hosting addresses and links, and a backup overview of the account's websites — all read-only (every key) |
-| `usage` | read-only usage statistics: plan summary against limits, website/mailbox/database usage, traffic history, and collector freshness (how often each figure is collected, when it last was, when the next run is due) — every key |
+| `me` | what the calling key's account is and may do: identity, assigned servers, capabilities, PHP versions, mail settings, hosting addresses and links, and a backup overview of the account's websites - all read-only (every key) |
+| `usage` | read-only usage statistics: plan summary against limits, website/mailbox/database usage, traffic history, and collector freshness (how often each figure is collected, when it last was, when the next run is due) - every key |
 | `monitor` | datalog journal, per-server status, system logs |
 
 ## Client lock and cancel
 
 `locked` and `canceled` on `POST/PUT /clients` and `/resellers` carry ISPConfig's lock and cancel side effects:
 
-- **Lock** (`locked` false → true): every website, mail domain, mailbox (receiving and sending), forward, fetchmail entry, database, FTP/shell/WebDAV user, protected folder and cron job of the client is disabled through the datalog, and the previous states are kept in the client's lock snapshot (`client.tmp_data`, legacy format — locks are interchangeable with the ISPConfig interface). **Unlock** restores them.
+- **Lock** (`locked` false → true): every website, mail domain, mailbox (receiving and sending), forward, fetchmail entry, database, FTP/shell/WebDAV user, protected folder and cron job of the client is disabled through the datalog, and the previous states are kept in the client's lock snapshot (`client.tmp_data`, legacy format - locks are interchangeable with the ISPConfig interface). **Unlock** restores them.
 - **Cancel** (`canceled`): disables or enables the client's ISPConfig interface login; services and API keys are not affected. `canceled: true` on create starts with the login disabled.
 - Side effects run only when the value changes. Reseller locks affect only the reseller's own services.
 - While a client is locked, client and reseller keys cannot re-enable its services or add new ones for it (`403`); admin keys can.
@@ -371,21 +373,21 @@ Deliberate and documented in code where they occur:
 - **Interface-session behaviors are not replicated**: `use_domain_module` first-enable domain seeding, `maintenance_mode` session purge, and `session_timeout` → `sys_config` sync are legacy UI-session concerns with no REST equivalent.
 - **`resync_client` does not raise the interface plugin event** `client:client:on_after_update` (un-raisable outside the legacy interface); datalog re-emission is performed.
 - **`server.config` has two write disciplines, both legacy-faithful**: the server-config endpoints datalog their updates (as `server_config_edit.php` does); the mail `spamfilter/config` endpoint writes without datalog (as the legacy spamfilter panel does).
-- **Directive-snippet in-use checks use exact ID matching** — legacy's REGEXP substring-matches (snippet 5 matches "15"); a regression test documents the divergence.
-- **DNS CAA policy writes are datalogged** although legacy writes `dns_ssl_ca` with direct SQL (whose insert is broken upstream) — a documented superset.
+- **Directive-snippet in-use checks use exact ID matching** - legacy's REGEXP substring-matches (snippet 5 matches "15"); a regression test documents the divergence.
+- **DNS CAA policy writes are datalogged** although legacy writes `dns_ssl_ca` with direct SQL (whose insert is broken upstream) - a documented superset.
 
 - **Client cancel applies on create**: `canceled: true` creates the control-panel login inactive; legacy ignores both flags on insert.
 - **Client lock and cancel run only when the flag changes** (legacy panel behavior); the legacy remote API re-runs them on every update.
 - **Locked clients' services cannot be re-enabled or extended by client and reseller keys** (`403`); legacy allows both.
-- **Backups can be downloaded over HTTP** — an addition, not a parity gap: ISPConfig has no HTTP download at all, it only copies an archive into the website's `backup` folder for FTP/SSH. `GET`/`HEAD /sites/web-domains/{id}/backups/{backup_id}/download` streams that copy. It works because ISPConfig adds the web server user to every client group (how Apache serves the 0750 client directories), so the copy is readable by the API; the archives under the server's `backup_dir` stay root-only and are never touched. Where that does not hold — hardened permissions, a different runtime user, or a backup stored on another server — the endpoint answers `409 download-not-readable` and the backup reports `download.http: false`. HTTP streaming also requires a canonical document root and Linux `/proc/self/fd` access to verify the opened archive; if descriptor verification is unavailable, use FTP/SSH. The API never changes permissions to make itself able to read, and it refuses any path that leaves the website's backup folder.
+- **Backups can be downloaded over HTTP** - an addition, not a parity gap: ISPConfig has no HTTP download at all, it only copies an archive into the website's `backup` folder for FTP/SSH. `GET`/`HEAD /sites/web-domains/{id}/backups/{backup_id}/download` streams that copy. It works because ISPConfig adds the web server user to every client group (how Apache serves the 0750 client directories), so the copy is readable by the API; the archives under the server's `backup_dir` stay root-only and are never touched. Where that does not hold - hardened permissions, a different runtime user, or a backup stored on another server - the endpoint answers `409 download-not-readable` and the backup reports `download.http: false`. HTTP streaming also requires a canonical document root and Linux `/proc/self/fd` access to verify the opened archive; if descriptor verification is unavailable, use FTP/SSH. The API never changes permissions to make itself able to read, and it refuses any path that leaves the website's backup folder.
 - **Website plan options are refused explicitly**: client and reseller keys get `422` for options outside their plan and for administrator-only settings, which the interface only hides or silently resets; PHP mode and version lists, read-only domain fields and the SSL tab are enforced server-side (legacy enforces them in the form only).
 
 ## Upgrade notes
 
 ### Password policy for non-mail credentials
 
-From this version the API applies the installation's password policy — `min_password_length` (default 8) and
-`min_password_strength` (default 0, no strength requirement) from the system configuration — to every credential
+From this version the API applies the installation's password policy - `min_password_length` (default 8) and
+`min_password_strength` (default 0, no strength requirement) from the system configuration - to every credential
 ISPConfig's own forms validate, not only to mailboxes:
 
 | Endpoint | Field |
@@ -403,9 +405,9 @@ A weaker value is refused with `422` on that field, carrying ISPConfig's own mes
 absent or empty value is not judged (optional password fields stay optional, and a blank password on a client update
 still means "no change"). Mailbox behaviour is unchanged.
 
-**A compliant generator** produces at least `min_length` characters and reaches `min_strength` on ISPConfig's 1–5
+**A compliant generator** produces at least `min_length` characters and reaches `min_strength` on ISPConfig's 1-5
 scale, which grows with length and with the number of character classes used (lowercase, uppercase, digits,
-symbols) — mixing at least three classes over 12+ characters reaches 5. There is no ASCII restriction for these
+symbols) - mixing at least three classes over 12+ characters reaches 5. There is no ASCII restriction for these
 credentials (that option applies to mailboxes only). The values in force are readable per account as
 `sites.password_policy` of `GET /api/v1/me/capabilities`.
 
@@ -423,7 +425,7 @@ Web-domain responses include read-only `auto_alias`: the alternate hostname reso
 
 ## License
 
-BSD-3-Clause — see the LICENSE file for details.
+BSD-3-Clause - see the LICENSE file for details.
 
 ### Website alias DNS and mail services (045)
 

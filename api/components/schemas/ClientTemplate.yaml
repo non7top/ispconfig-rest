@@ -1,4 +1,4 @@
-# Client template resource — mirrors the `client_template` table in ispconfig3.sql.
+# Client template resource - mirrors the `client_template` table in ispconfig3.sql.
 # ENUM('n','y') columns are exposed as booleans (the API layer casts).
 type: object
 x-db-table: client_template
@@ -380,12 +380,6 @@ properties:
     description: Directive snippets allowed
     default: false
     example: false
-
-  limit_aps:
-    type: integer
-    description: Maximum number of application installer packages (-1 for unlimited)
-    default: -1
-    example: 10
 
   # DNS
   dns_servers:

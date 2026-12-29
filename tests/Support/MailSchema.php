@@ -10,14 +10,14 @@ use Illuminate\Support\Facades\Schema;
  *
  * PATTERN FOR MODULE TEST SCHEMAS
  * -------------------------------
- * database/migrations only contains API-owned tables (api_keys) — ISPConfig
+ * database/migrations only contains API-owned tables (api_keys) - ISPConfig
  * tables must never be migrated (constitution, Code Boundaries). Each module
  * therefore ships its own tests/Support/<Module>Schema.php that creates the
  * subset of ISPConfig tables its endpoints touch, column names verbatim from
  * source_code/install/sql/ispconfig3.sql. Call <Module>Schema::create() in
  * the test's setUp() after RefreshDatabase has run. Shared infrastructure
  * tables (sys_datalog, sys_user, server) are guarded with Schema::hasTable()
- * so schemas from several modules can coexist in one test — no shared file
+ * so schemas from several modules can coexist in one test - no shared file
  * is ever edited when a new module lands.
  */
 class MailSchema
@@ -209,6 +209,7 @@ class MailSchema
                 $table->boolean('web_server')->default(false);
                 $table->boolean('dns_server')->default(false);
                 $table->unsignedInteger('mirror_server_id')->default(0);
+                $table->unsignedInteger('dbversion')->default(1);
                 $table->boolean('active')->default(true);
             });
         }

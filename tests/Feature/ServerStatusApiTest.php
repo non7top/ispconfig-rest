@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * Monitor Server-Status endpoints (contract: api/modules/monitor/server-status.yaml).
- * Read-only, computed resource — monitor_data rows are seeded with blobs
+ * Read-only, computed resource - monitor_data rows are seeded with blobs
  * shaped exactly like the live ISPConfig collectors write them (fixtures
  * extracted from a real panel's monitor_data table, hostnames genericized).
  */
@@ -117,7 +117,7 @@ class ServerStatusApiTest extends TestCase
     }
 
     /**
-     * services: the live blob carries only 7 keys — no mongodbserver —
+     * services: the live blob carries only 7 keys - no mongodbserver -
      * so the missing key must surface as null (not monitored).
      */
     protected function servicesBlob(): array
@@ -251,7 +251,7 @@ class ServerStatusApiTest extends TestCase
         $this->seedServer(1, 'server1.example.com');
         $this->seedMonitorData(1, 'services', 1783190101, $this->servicesBlob(), 'ok');
         $this->seedMonitorData(1, 'disk_usage', 1783190101, $this->diskUsageBlob(), 'warning');
-        // legacy ignores this type's state entirely — its 'error' must not win
+        // legacy ignores this type's state entirely - its 'error' must not win
         $this->seedMonitorData(1, 'openvz_beancounter', 1783190101, ['failcnt' => 12], 'error');
 
         $this->getJson('/api/v1/monitor/servers/1/status', $this->authHeaders())
@@ -295,6 +295,29 @@ class ServerStatusApiTest extends TestCase
             ->assertJsonPath('disk_usage', null)
             ->assertJsonPath('services', null)
             ->assertJsonPath('last_updated', null);
+    }
+
+    public function test_memory_comes_from_the_newer_sys_usage_series(): void
+    {
+        // ISPConfig 3.4 writes mem_usage once a day (04:05), sys_usage every 5 minutes.
+        $this->seedServer(1, 'server1.example.com');
+        $this->seedMonitorData(1, 'mem_usage', 1783190101, $this->memUsageBlob(), 'no_state');
+        $this->seedMonitorData(1, 'sys_usage', 1783250101, ['tstamp' => 1783250101, 'load' => [3.5, 4], 'time' => ['20:35', '20:40'], 'mem' => [40.1, 41.274], 'disk' => [12, 12]], 'ok');
+
+        $this->getJson('/api/v1/monitor/servers/1/status', $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('memory_usage', 41.27);
+    }
+
+    public function test_memory_keeps_the_meminfo_value_when_it_is_newer(): void
+    {
+        $this->seedServer(1, 'server1.example.com');
+        $this->seedMonitorData(1, 'sys_usage', 1783190041, ['mem' => [41.27]], 'ok');
+        $this->seedMonitorData(1, 'mem_usage', 1783190101, $this->memUsageBlob(), 'no_state');
+
+        $this->getJson('/api/v1/monitor/servers/1/status', $this->authHeaders())
+            ->assertOk()
+            ->assertJsonPath('memory_usage', 28.43);
     }
 
     public function test_missing_types_yield_null_fields_only(): void
@@ -345,7 +368,7 @@ class ServerStatusApiTest extends TestCase
             ->assertJsonPath('meta.limit', 25)
             ->assertJsonPath('meta.offset', 0)
             ->assertJsonCount(3, 'data')
-            // fixed server_name ascending — no sort/order parameters exist
+            // fixed server_name ascending - no sort/order parameters exist
             ->assertJsonPath('data.0.server_name', 'web1.example.com')
             ->assertJsonPath('data.1.server_name', 'web2.example.com')
             ->assertJsonPath('data.2.server_name', 'web3.example.com')

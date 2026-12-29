@@ -89,8 +89,47 @@ jobs:
           COMPAT_COLLECT: ${{ github.workspace }}/build/written-columns.json
         run: php artisan test
 
-      - name: Check written columns against the ISPConfig schema
+      # These tests run on the 3.4 schema, so 3.4-only columns are checked against 3.4.0 (schema level 109).
+      - name: Check written columns against the ISPConfig 3.4 schema
         if: matrix.php == '8.5'
+        run: |
+          dir="$(mktemp -d)"
+          curl -fsSL -o "$dir/ispconfig.tar.gz" "https://www.ispconfig.org/downloads/ISPConfig-3.4.0.tar.gz"
+          echo "12c827e80e1cc961db077e2e4863488a0aef862e69819cb859502fb8979d6ff7  $dir/ispconfig.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/ispconfig.tar.gz" -C "$dir" --wildcards '*/install/sql/*'
+          echo "min_dbversion=109" > "$dir/compat"
+          php scripts/check-compat-schema.php build/written-columns.json "$dir"/*/install/sql "$dir/compat"
+
+  # The test tables follow the ISPConfig 3.4.0 schema (phpunit.xml); installations on 3.3 must keep working.
+  phpunit-ispconfig-33:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, openssl, tokenizer, xml, ctype, bcmath, fileinfo
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          mkdir -p build
+
+      - name: Run tests on the ISPConfig 3.3.2p1 schema
+        run: php artisan test
+        env:
+          ISPCONFIG_SCHEMA: 3.3.2p1
+          COMPAT_COLLECT: ${{ github.workspace }}/build/written-columns.json
+
+      - name: Check written columns against the minimum ISPConfig schema
         run: |
           version="$(sed -n 's/^tested_version=//p' ISPCONFIG_COMPAT)"
           sha="$(sed -n 's/^schema_tarball_sha256=//p' ISPCONFIG_COMPAT)"
@@ -103,7 +142,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [cli, phpunit, security, web-isolation]
+    needs: [cli, phpunit, phpunit-ispconfig-33, security, web-isolation]
     runs-on: ubuntu-latest
     permissions:
       contents: write

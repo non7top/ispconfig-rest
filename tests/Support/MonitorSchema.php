@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  *
  * The data-logs endpoints only read sys_datalog plus the server table's
  * `updated` datalog-ID watermark, so this schema is just the shared
- * infrastructure tables — all Schema::hasTable-guarded so schemas from
+ * infrastructure tables - all Schema::hasTable-guarded so schemas from
  * several modules can coexist in one test.
  */
 class MonitorSchema
@@ -57,6 +57,7 @@ class MonitorSchema
                 $table->boolean('dns_server')->default(false);
                 $table->unsignedBigInteger('updated')->default(0);
                 $table->unsignedInteger('mirror_server_id')->default(0);
+                $table->unsignedInteger('dbversion')->default(1);
                 $table->boolean('active')->default(true);
             });
         } else {

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * client_template — a reusable set of resource limits applied to clients
+ * client_template - a reusable set of resource limits applied to clients
  * (contract: api/components/schemas/ClientTemplate.yaml; legacy:
  * source_code/interface/web/client/form/client_template.tform.php and the
  * `client_template` DDL in ispconfig3.sql).
@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * template_type 'm' templates define a client's base limits (stored in
  * client.template_master); 'a' templates stack on top via the
  * client_template_assigned pivot. Note: legacy sets db_history=no for this
- * form — the REST API datalogs it anyway (documented, harmless surplus).
+ * form - the REST API datalogs it anyway (documented, harmless surplus).
  */
 class ClientTemplate extends BaseModel
 {
@@ -98,7 +98,6 @@ class ClientTemplate extends BaseModel
         'limit_webdav_user',
         'limit_backup',
         'limit_directive_snippets',
-        'limit_aps',
         // DNS
         'dns_servers',
         'limit_dns_zone',
@@ -124,12 +123,14 @@ class ClientTemplate extends BaseModel
     ];
 
     /**
-     * template_id is exposed as `id`.
+     * template_id is exposed as `id`. limit_aps (APS installer) is gone in
+     * ISPConfig 3.4 (upd_0109.sql) and hidden on 3.3.
      *
      * @var array<int, string>
      */
     protected $hidden = [
         'template_id',
+        'limit_aps',
     ];
 
     /**
@@ -173,7 +174,6 @@ class ClientTemplate extends BaseModel
         'limit_ftp_user' => 'integer',
         'limit_shell_user' => 'integer',
         'limit_webdav_user' => 'integer',
-        'limit_aps' => 'integer',
         'limit_cron' => 'integer',
         'limit_cron_frequency' => 'integer',
         'limit_traffic_quota' => 'integer',
@@ -237,7 +237,7 @@ class ClientTemplate extends BaseModel
     }
 
     /**
-     * Whether the template is in use — as a master template
+     * Whether the template is in use - as a master template
      * (client.template_master) or via a client_template_assigned pivot row
      * (fixed in-use check; legacy: client_template_del.php::onBeforeDelete).
      */

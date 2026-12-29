@@ -21,6 +21,76 @@ the HTTP API remains under `/api/v1`.
   attestation and a cosign bundle. `install.sh --prebuilt SRC --prebuilt-sha256 HEX` installs one without Git or
   Composer on the host. It is fresh-install only; `ispconfig-rest update` and `extension:*` refuse it with a message.
 
+## [1.7.0] - 2026-12-21
+
+### Added
+
+- ISPConfig 3.4 support. The API works with ISPConfig 3.3 and 3.4 databases, also while the servers of an installation
+  are updated one after the other.
+
+### Changed
+
+- Clients and client templates: `limit_aps` is gone. ISPConfig 3.4 removed the APS installer with the column, so a
+  client or template write that sent it failed there. A sent value is ignored on both releases, and reads no longer
+  return it.
+- Usage statistics: ISPConfig 3.4 collects website disk usage and mailbox storage once a day (23:45 and 23:50) and
+  database sizes every hour. For servers on 3.4 (`server.dbversion` 109 or higher), `freshness` reports these
+  intervals, and values stay known for 26 hours (disk, mailbox storage) and 2 hours (databases) instead of 30 and
+  60 minutes. Before, these figures were `null` most of the day on 3.4. The interval fields describe the slowest
+  server of the account's resources; configure them in `config/api.php` (`usage.ispconfig_3_4`).
+- Server status: `memory_usage` comes from the newer of the `mem_usage` and `sys_usage` collectors. ISPConfig 3.4
+  writes `mem_usage` only once a day.
+- Mailbox passwords are hashed from their UTF-8 bytes, as ISPConfig 3.3.3 and 3.4 do (#7066). The ISO-8859-1
+  conversion of earlier releases made Dovecot refuse passwords with characters such as umlauts; set such passwords
+  again.
+- New mailboxes take only the address characters ISPConfig 3.4 allows: letters, digits, `.`, `_`, `+` and `-` in the
+  local part, starting and ending with a letter or digit. ISPConfig 3.4's mail plugins skip other addresses.
+- Shell users: names of website users (`web` and a number) and names starting with `.` or `-` are refused (after the
+  prefix). ISPConfig 3.4's server skips such accounts.
+- Clients: `usertheme` must be a theme folder name (`default` is the 3.4 design, `classic` the previous one), and new
+  clients get `created_at`, as in ISPConfig 3.4.
+- Backups: queued backup actions record the acting user in `sys_remoteaction.sys_userid` on ISPConfig 3.4, so they
+  appear in the panel's job notifications of that user.
+- Let's Encrypt status: `excluded_domains` also lists wildcard names, which ISPConfig 3.4 leaves out of the
+  certificate because the HTTP challenge cannot cover them.
+
+### Security
+
+- Dependencies with published advisories updated within their major versions: Laravel 12.77, Symfony 7.4.27,
+  Guzzle 7.19.1 (psr7 2.13.8), league/commonmark 2.10.15, Carbon 3.16, phpdotenv 5.8.1, Pint 1.33.
+- Let's Encrypt status no longer shows warnings about other websites whose domain contains the website's domain as
+  text (`notexample.com` for `example.com`). Another client's names appeared in `excluded_domains` and
+  `failure.domains`, and their failure could become the reported reason. A warning logged after the request now counts
+  only when it is about the website's domain or one of its subdomains. Found by a Codex Security scan.
+
+### Upgrade notes
+
+- `ispconfig-rest update --tag v1.7.0`. No migrations; the installer and the manager are unchanged.
+- Update the API before ISPConfig. For the order of the ISPConfig update, see the README of ispconfig-ansible.
+  The hosting extension supports ISPConfig 3.4 from 1.17.0.
+
+## [1.6.0] - 2026-12-15
+
+### Added
+
+- DNS records: DMARC records take every tag of RFC 7489 and RFC 9989. New fields: `fo` (failure reporting options
+  `0`, `1`, `d`, `s`, colon-separated), `rf` (`afrf`, `iodef`), `ri` (report interval in seconds), `np` (policy for
+  non-existent subdomains), `t` (testing mode) and `psd` (public suffix domain). `fo`, `rf` and `ri` are written the
+  way ISPConfig's DMARC form writes them. Defaults stay out of the record (`fo=0`, `rf=afrf`, `ri=86400`, `t=n`,
+  `psd=u`). `fo` refuses `0` together with `1` (RFC 9989). Report addresses (`rua`, `ruf`) may carry the RFC 7489
+  size limit (`mailto:a@example.com!10m`). Reads return these tags in `meta`.
+
+### Fixed
+
+- DNS records: changing one field of a DMARC record that has `fo`, `rf` or `ri` keeps those tags. Before, the record
+  was composed again without them, for example a record written by ISPConfig's own DMARC form.
+
+### Upgrade notes
+
+- `ispconfig-rest update --tag v1.6.0`. No migrations. Installer and manager are unchanged from 1.5.0. The WHMCS
+  module's DMARC form and `ispcp-migrate` of hosting 1.16.0 need this release for `fo`, `rf`, `ri`, `np`, `t` and
+  `psd`. Older versions ignore these fields.
+
 ## [1.5.0-fork.7] - 2026-12-05
 
 ### Fixed

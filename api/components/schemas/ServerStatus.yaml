@@ -1,10 +1,10 @@
 # ServerStatus Schema
-# Computed aggregate — NOT a database table row. Assembled from the `server`
+# Computed aggregate - NOT a database table row. Assembled from the `server`
 # table (identity) and the NEWEST `monitor_data` row per monitor type
 # (PHP-serialized blobs written by ISPConfig's 100-monitor_* server cronjobs;
 # rows older than ~4 minutes are pruned by the collectors, so only the latest
 # row per type is meaningful). Fields derived from a missing or corrupt blob
-# are null — a server with no monitor data at all still appears, with
+# are null - a server with no monitor data at all still appears, with
 # status "unknown" and all metric fields null.
 
 type: object
@@ -51,7 +51,7 @@ properties:
     description: |
       System uptime in seconds. Derived field: computed from the `server_load`
       blob's `up_days`/`up_hours`/`up_minutes` as
-      `days*86400 + hours*3600 + minutes*60` — minute resolution, since the
+      `days*86400 + hours*3600 + minutes*60` - minute resolution, since the
       collector stores no raw seconds counter. Null when no `server_load`
       data exists.
     example: 1234560
@@ -60,10 +60,10 @@ properties:
     format: float
     nullable: true
     description: |
-      Memory usage percentage (0-100). Derived field: computed from the newest
-      `mem_usage` monitor blob (a `/proc/meminfo` map with values in bytes) as
-      `(MemTotal - MemAvailable) / MemTotal * 100`. Null when no `mem_usage`
-      data exists.
+      Memory usage percentage (0-100), `(MemTotal - MemAvailable) / MemTotal * 100`, from the newer of two
+      monitor blobs: `mem_usage` (a `/proc/meminfo` map with values in bytes) and the last value of the `mem`
+      series of `sys_usage`. ISPConfig 3.4 writes `mem_usage` once a day and `sys_usage` every 5 minutes.
+      Null when neither exists.
     example: 67.3
   disk_usage:
     type: array
@@ -110,7 +110,7 @@ properties:
     description: |
       Per-service up/down flags from the newest `services` monitor blob.
       Each flag is `true` (running), `false` (down) or `null` (not monitored
-      on this server — the collector stores -1). The whole object is null when
+      on this server - the collector stores -1). The whole object is null when
       no `services` data exists. Legacy stores no per-service uptime, so none
       is exposed.
     properties:
@@ -159,7 +159,7 @@ properties:
     format: date-time
     nullable: true
     description: |
-      When monitor data for this server was last collected — ISO 8601 date-time
+      When monitor data for this server was last collected - ISO 8601 date-time
       derived from `MAX(monitor_data.created)`. Null when no monitor data exists.
     example: "2025-06-01T21:05:46+02:00"
 required:

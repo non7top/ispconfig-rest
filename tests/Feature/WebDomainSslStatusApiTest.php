@@ -14,7 +14,7 @@ use Tests\Support\TenantSchema;
 use Tests\TestCase;
 
 /**
- * Spec 022 — Let's Encrypt issuance outcome (GET /sites/web-domains/{id}/ssl/status).
+ * Spec 022 - Let's Encrypt issuance outcome (GET /sites/web-domains/{id}/ssl/status).
  *
  * Legacy: apache2_plugin.inc.php 1305-1330 requests the certificate while
  * processing the enabling change and reverts ssl_letsencrypt without a journal
@@ -152,7 +152,7 @@ class WebDomainSslStatusApiTest extends TestCase
     }
 
     // ------------------------------------------------------------------
-    // US1 — state
+    // US1 - state
     // ------------------------------------------------------------------
 
     public function test_requested_while_the_enabling_change_is_pending(): void
@@ -366,7 +366,7 @@ class WebDomainSslStatusApiTest extends TestCase
         $this->sslStatus(999_999)->assertStatus(404);
     }
     // ------------------------------------------------------------------
-    // US2 — failure reasons (letsencrypt.inc.php warnings in sys_log)
+    // US2 - failure reasons (letsencrypt.inc.php warnings in sys_log)
     // ------------------------------------------------------------------
 
     /**
@@ -488,6 +488,53 @@ class WebDomainSslStatusApiTest extends TestCase
             ->assertJsonPath('excluded_domains', ["www.{$domain}"]);
     }
 
+    public function test_issued_certificate_lists_wildcard_names_left_out_by_ispconfig_3_4(): void
+    {
+        $site = $this->site(['ssl' => 'y', 'ssl_letsencrypt' => 'y']);
+        $domain = (string) DB::table('web_domain')->where('domain_id', $site)->value('domain');
+        $entry = $this->enableEntry($site);
+        $this->processedUpTo($entry);
+        // letsencrypt.inc.php:429 of ISPConfig 3.4
+        $this->log("Wildcard domain *.{$domain} is not supported by the let's encrypt http challenge, so excluding it from let's encrypt request.", ['datalog_id' => $entry]);
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('state', 'issued')
+            ->assertJsonPath('excluded_domains', ["*.{$domain}"]);
+    }
+
+    public function test_later_warnings_about_another_tenants_overlapping_domain_are_not_shown(): void
+    {
+        // The later-row search matches the domain as text, so notexample.com also matches example.com.
+        $site = $this->site(['domain' => 'example.com', 'ssl' => 'y', 'ssl_letsencrypt' => 'y']);
+        $other = $this->site(['domain' => 'notexample.com'], 'clientB');
+        $entry = $this->enableEntry($site);
+        $this->processedUpTo($entry);
+        $otherEntry = $this->enableEntry($other, ['tstamp' => 1_789_000_100]);
+        $later = ['tstamp' => 1_789_000_200, 'datalog_id' => $otherEntry];
+        $this->log("Wildcard domain *.notexample.com is not supported by the let's encrypt http challenge, so excluding it from let's encrypt request.", $later);
+        $this->log("Could not verify domain www.notexample.com, so excluding it from let's encrypt request.", $later);
+        $this->log("Could not verify domain example.com.evil.test, so excluding it from let's encrypt request.", $later);
+        // A later warning of this website itself (a renewal) still counts.
+        $this->log("Could not verify domain www.example.com, so excluding it from let's encrypt request.", ['tstamp' => 1_789_000_300, 'datalog_id' => 0]);
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('state', 'issued')
+            ->assertJsonPath('excluded_domains', ['www.example.com']);
+    }
+
+    public function test_later_failure_of_another_tenants_overlapping_domain_is_not_the_reason(): void
+    {
+        $site = $this->site(['domain' => 'example.com']);
+        $entry = $this->enableEntry($site, ['tstamp' => 1_789_000_000]);
+        $this->processedUpTo($entry);
+        $this->log("Let's Encrypt SSL Cert for notexample.com via acme.sh could not be issued. Used command: x -d notexample.com", ['tstamp' => 1_789_000_100, 'datalog_id' => 777]);
+        $this->log("Could not verify domain shop.notexample.com, so excluding it from let's encrypt request.", ['tstamp' => 1_789_000_100, 'datalog_id' => 777]);
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('failure.reason', 'unknown')
+            ->assertJsonPath('failure.domains', []);
+    }
+
     public function test_later_failure_of_an_issued_certificate_uses_rows_after_the_request(): void
     {
         [$site, $domain] = $this->failedRequest();
@@ -497,7 +544,7 @@ class WebDomainSslStatusApiTest extends TestCase
         $this->sslStatus($site)->assertOk()->assertJsonPath('failure.reason', 'issuance_failed');
     }
     // ------------------------------------------------------------------
-    // US3 — certificate details
+    // US3 - certificate details
     // ------------------------------------------------------------------
 
     /** @var array<int, string> */

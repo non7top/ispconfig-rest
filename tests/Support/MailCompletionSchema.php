@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * SQLite-compatible ISPConfig tables for the mail-module COMPLETION feature
- * tests (spec 005 — mailboxes, forwards, alias domains, fetchmail,
+ * tests (spec 005 - mailboxes, forwards, alias domains, fetchmail,
  * transports, relay, access rules, content filters, spamfilter resources).
  *
  * Column names verbatim from source_code/install/sql/ispconfig3.sql. Every
- * table is hasTable-guarded — including the tables MailSchema also creates —
+ * table is hasTable-guarded - including the tables MailSchema also creates -
  * so the two schemas can coexist without either file being edited
  * (tests/Support/MailSchema.php documents the pattern). Tests for this
  * feature call MailCompletionSchema::create() FIRST so the full-width
@@ -251,7 +251,7 @@ class MailCompletionSchema
                 $table->string('bypass_spam_checks', 1)->default('N');
                 $table->string('bypass_banned_checks', 1)->default('N');
                 $table->string('bypass_header_checks', 1)->default('N');
-                // Unexposed legacy columns (subset) — must keep DB defaults.
+                // Unexposed legacy columns (subset) - must keep DB defaults.
                 $table->string('spam_modifies_subj', 1)->default('N');
                 $table->string('virus_quarantine_to')->nullable();
                 $table->string('spam_quarantine_to')->nullable();
@@ -305,7 +305,7 @@ class MailCompletionSchema
     }
 
     /**
-     * Infrastructure tables — hasTable-guarded like every module schema.
+     * Infrastructure tables - hasTable-guarded like every module schema.
      * NOTE: this feature needs server.config (the serialized INI blob), so
      * the definition here is wider than MailSchema's; feature tests call
      * MailCompletionSchema::create() before any other schema.
@@ -348,6 +348,7 @@ class MailCompletionSchema
                 $table->boolean('dns_server')->default(false);
                 $table->text('config')->nullable();
                 $table->unsignedInteger('mirror_server_id')->default(0);
+                $table->unsignedInteger('dbversion')->default(1);
                 $table->boolean('active')->default(true);
             });
         }

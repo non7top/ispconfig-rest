@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * client — a customer or reseller (contract: api/components/schemas/Client.yaml;
+ * client - a customer or reseller (contract: api/components/schemas/Client.yaml;
  * legacy: source_code/interface/web/client/form/client.tform.php and the
  * `client` DDL in ispconfig3.sql).
  *
@@ -37,7 +37,7 @@ class Client extends BaseModel
      * Writable fields per the contract (everything not readOnly in
      * Client.yaml). System fields come from IspContext/ClientService,
      * template_additional is server-managed bookkeeping, created_at is
-     * readOnly — none of them mass assignable.
+     * readOnly - none of them mass assignable.
      *
      * @var array<int, string>
      */
@@ -145,7 +145,6 @@ class Client extends BaseModel
         'limit_webdav_user',
         'limit_backup',
         'limit_directive_snippets',
-        'limit_aps',
         // Cron
         'limit_cron',
         'limit_cron_type',
@@ -184,7 +183,9 @@ class Client extends BaseModel
 
     /**
      * password is writeOnly; tmp_data/id_rsa are intentionally not exposed
-     * (Client.yaml header note); client_id is exposed as `id`.
+     * (Client.yaml header note); client_id is exposed as `id`. limit_aps is the
+     * limit of the APS installer, which ISPConfig 3.4 removed together with the
+     * column (upd_0109.sql); hidden so 3.3 and 3.4 give the same fields.
      *
      * @var array<int, string>
      */
@@ -193,6 +194,7 @@ class Client extends BaseModel
         'tmp_data',
         'id_rsa',
         'client_id',
+        'limit_aps',
     ];
 
     /**
@@ -242,7 +244,6 @@ class Client extends BaseModel
         'limit_ftp_user' => 'integer',
         'limit_shell_user' => 'integer',
         'limit_webdav_user' => 'integer',
-        'limit_aps' => 'integer',
         'limit_cron' => 'integer',
         'limit_cron_frequency' => 'integer',
         'limit_traffic_quota' => 'integer',
@@ -320,7 +321,7 @@ class Client extends BaseModel
     }
 
     /**
-     * Additional (addon) template assignments — pivot rows in
+     * Additional (addon) template assignments - pivot rows in
      * client_template_assigned.
      */
     public function templateAssignments(): HasMany

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * creates so it composes with any module schema in either order. Because
  * some module schemas ship a minimal sys_user/sys_group, this helper also
  * ADDS the columns the AuthScope resolution reads (sys_user.groups /
- * client_id, …) when the table pre-exists without them — column names
+ * client_id, …) when the table pre-exists without them - column names
  * verbatim from source_code/install/sql/ispconfig3.sql:1852-1880 (sys_user),
  * :1734-1740 (sys_group), :139-260 (client limit defaults).
  */
@@ -27,7 +27,7 @@ class TenantSchema
      * @var array<string, int>
      */
     private const LIMIT_COLUMNS = [
-        // access-gate columns (011) — legacy default 0 = not booked
+        // access-gate columns (011) - legacy default 0 = not booked
         'limit_mailrouting' => 0,
         'limit_mail_wblist' => 0,
         'limit_spamfilter_wblist' => 0,
@@ -137,6 +137,7 @@ class TenantSchema
                 $table->boolean('dns_server')->default(false);
                 $table->boolean('db_server')->default(false);
                 $table->unsignedInteger('mirror_server_id')->default(0);
+                $table->unsignedInteger('dbversion')->default(1);
                 $table->boolean('active')->default(true);
             });
         } else {
@@ -270,7 +271,7 @@ class TenantSchema
 
     /**
      * Add the ISPConfig system fields to tables whose module test schema
-     * omitted some of them (the real DDL always carries all five — verified
+     * omitted some of them (the real DDL always carries all five - verified
      * against ispconfig3.sql for every scoped table).
      *
      * @param  array<int, string>  $tables
