@@ -10,7 +10,8 @@ namespace Tests\Support;
 final class WrittenColumns
 {
     /** Framework and API-owned tables: not part of the ISPConfig schema. */
-    private const IGNORED = '/^(api_.*|migrations|cache|cache_locks|sessions|jobs|job_batches|failed_jobs|password_reset_tokens|users|sqlite_.*)$/';
+    // `__temp__` is the copy SQLite makes while rebuilding a table.
+    private const IGNORED = '/^(?:__temp__)?(api_.*|migrations|cache|cache_locks|sessions|jobs|job_batches|failed_jobs|password_reset_tokens|users|sqlite_.*)$/';
 
     /** @var array<string, array<string, true>> */
     private static array $written = [];
