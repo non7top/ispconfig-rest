@@ -90,6 +90,14 @@ for line in APP_TIMEZONE=Europe/Prague HAND_SET=kept DB_CONNECTION=mysql; do
   grep -qx "$line" /etc/ispconfig-rest/.env || fail "imported .env lacks $line"
 done
 echo "ok: an imported .env overlays the defaults"
+# ISPConfig 3.4 reads the password from a file
+sed -i "/db_password/d" /usr/local/ispconfig/interface/lib/config.inc.php
+printf "%b\n" "\$conf[\x27db_password\x27] = rtrim((string)@file_get_contents(__DIR__.\x27/db_password.conf\x27));" >> /usr/local/ispconfig/interface/lib/config.inc.php
+if ispconfig-rest configure >/dev/null 2>&1; then fail "configure accepted a missing password file"; fi
+echo from-file > /usr/local/ispconfig/interface/lib/db_password.conf
+ispconfig-rest configure >/dev/null
+grep -qx DB_PASSWORD=from-file /etc/ispconfig-rest/.env || fail "password file was not read"
+echo "ok: configure reads db_password.conf"
 
 # updates belong to the package manager
 if ispconfig-rest update >/tmp/update.out 2>&1; then fail "update succeeded on a package install"; fi
