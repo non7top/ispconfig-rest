@@ -826,9 +826,13 @@ cmd_configure() {
       $found = preg_match("/^\s*\\\$conf\[\x27db_" . $key . "\x27\]\s*=\s*\x27((?:\\\\.|[^\x27\\\\])*)\x27\s*;/m", $ispconfig, $m);
       $set[$name] = $found ? preg_replace("/\\\\([\x27\\\\])/", "$1", $m[1]) : "";
     }
+    // ISPConfig 3.4 keeps the password in a file next to config.inc.php.
+    if ($set["DB_PASSWORD"] === "" && preg_match("/^\s*\\\$conf\[\x27db_password\x27\][^;\n]*db_password\.conf/m", $ispconfig)) {
+      $set["DB_PASSWORD"] = rtrim((string) @file_get_contents(dirname($config) . "/db_password.conf"), "\r\n");
+    }
     $set["DB_HOST"] = $set["DB_HOST"] ?: "localhost";
     $set["DB_PORT"] = $set["DB_PORT"] ?: "3306";
-    if ($set["DB_DATABASE"] === "" || $set["DB_USERNAME"] === "" || $set["DB_USERNAME"] === "root") { exit(1); }
+    if ($set["DB_DATABASE"] === "" || $set["DB_USERNAME"] === "" || $set["DB_USERNAME"] === "root" || $set["DB_PASSWORD"] === "") { exit(1); }
     $current = fn (string $name) => preg_match("/^" . $name . "=(.*)$/m", $env, $m) ? trim($m[1], "\"\x27 ") : "";
     if ($current("APP_KEY") === "") { $set["APP_KEY"] = "base64:" . base64_encode(random_bytes(32)); }
     if (getenv("ISPC_URL") !== "") { $set["APP_URL"] = getenv("ISPC_URL"); }
