@@ -5,6 +5,8 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.7.0-fork.3] - 2026-12-29
+
 ### Fixed
 
 - `ispconfig-rest configure` reads the database password from `db_password.conf` on ISPConfig 3.4, and fails instead of
