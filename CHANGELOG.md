@@ -5,6 +5,13 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+## [1.7.0-fork.2] - 2026-12-29
+
+### Fixed
+
+- `ispconfig-rest configure --import-env` overlays the imported values on the packaged defaults, so a partial `.env`
+  from an older install no longer loses the database settings.
+
 ## [1.7.0-fork.1] - 2026-12-29
 
 Includes upstream 1.6.0 and 1.7.0.
