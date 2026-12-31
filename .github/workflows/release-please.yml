@@ -27,4 +27,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag_name }}
-        run: gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+        run: |
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$TAG"
+
+          # A run dispatched with GITHUB_TOKEN sends no workflow_run event, so release.yml is dispatched from here.
+          run_id=""
+          for _ in {1..30}; do
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --branch "$TAG" \
+              --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+            [ -n "$run_id" ] && break
+            sleep 5
+          done
+          [ -n "$run_id" ] || { echo "No tests run found for $TAG."; exit 1; }
+          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 20
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f run_id="$run_id"
