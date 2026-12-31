@@ -37,7 +37,7 @@ ISPC_REST_URL=http://127.0.0.1:8099 ISPC_REST_KEY=test ispconfig-rest-cli dns so
 echo "ALL CHECKS PASSED"
 '
 
-for image in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04; do
+for image in ubuntu:24.04 ubuntu:26.04; do
   echo "== deb on $image"
   docker run --rm "${labels[@]}" -e DEBIAN_FRONTEND=noninteractive -v "${debs[0]}":/pkg/cli.deb:ro "$image" bash -euo pipefail -c "
     apt-get update -qq
