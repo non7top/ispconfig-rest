@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PROG = 'ispconfig-rest-cli'
+PROG = 'ispcli'
 VERBS = {'POST': 'create', 'PUT': 'update', 'PATCH': 'patch', 'DELETE': 'delete'}
 USAGE = f"""usage: {PROG} <group> <resource...> <verb> [id...] [name=value...] [options]
        {PROG} api <METHOD> <path> [name=value...]

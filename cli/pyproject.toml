@@ -15,7 +15,7 @@ requires-python = ">=3.10"
 Homepage = "https://github.com/non7top/ispconfig-rest"
 
 [project.scripts]
-ispconfig-rest-cli = "ispconfig_rest_cli:main"
+ispcli = "ispconfig_rest_cli:main"
 
 [tool.setuptools]
 packages = ["ispconfig_rest_cli"]

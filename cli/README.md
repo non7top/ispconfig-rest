@@ -19,8 +19,10 @@ pipx install ispconfig-rest-cli
 
 ## Configure
 
+The command is `ispcli`.
+
 Put the address and an API key (`ispconfig-rest key:create` on the server) in
-`~/.config/ispconfig-rest-cli/config.ini` and make it private with `chmod 600`:
+`~/.config/ispcli/config.ini` and make it private with `chmod 600`:
 
 ```ini
 [default]
@@ -36,15 +38,15 @@ followed, so the key goes to the configured host and nowhere else.
 ## Use
 
 ```sh
-ispconfig-rest-cli --help                      # groups
-ispconfig-rest-cli dns --help                  # commands of a group
-ispconfig-rest-cli dns soa create --help       # parameters and fields
+ispcli --help                      # groups
+ispcli dns --help                  # commands of a group
+ispcli dns soa create --help       # parameters and fields
 
-ispconfig-rest-cli dns soa list origin='exa*' --all
-ispconfig-rest-cli dns soa create server_id=1 origin=example.com ns=ns1.example.com mbox=admin.example.com
-ispconfig-rest-cli dns soa update 42 active=false
-ispconfig-rest-cli dns soa delete 42
-ispconfig-rest-cli dns soa create --data @zone.json
+ispcli dns soa list origin='exa*' --all
+ispcli dns soa create server_id=1 origin=example.com ns=ns1.example.com mbox=admin.example.com
+ispcli dns soa update 42 active=false
+ispcli dns soa delete 42
+ispcli dns soa create --data @zone.json
 ```
 
 `name=value` is a query parameter on reads and deletes and a body field on writes. Use `name:=JSON` for arrays, objects
@@ -53,5 +55,5 @@ and null. Answers are printed as JSON; errors go to stderr with exit code 1 (2 f
 A route the client does not know (an extension, or a newer server) can be called directly:
 
 ```sh
-ispconfig-rest-cli api GET /status
+ispcli api GET /status
 ```

@@ -7,7 +7,7 @@ the HTTP API remains under `/api/v1`.
 
 ### Added
 
-- `ispconfig-rest-cli`, a remote command line client generated from the OpenAPI specification, published as a `.deb` in
+- `ispcli` (package `ispconfig-rest-cli`), a remote command line client generated from the OpenAPI specification, published as a `.deb` in
   the apt repository and on PyPI.
 
 ## [1.7.0-fork.3] - 2026-12-29

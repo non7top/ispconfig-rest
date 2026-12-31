@@ -100,7 +100,7 @@ gh attestation verify ispconfig-rest_<version>_all.deb --repo non7top/ispconfig-
 
 ## Remote command line client
 
-`ispconfig-rest-cli` manages the API from another machine: `apt-get install ispconfig-rest-cli` from the repository
+`ispcli` manages the API from another machine: install it with `apt-get install ispconfig-rest-cli` from the repository
 above (Ubuntu 24.04 and 26.04), or `pipx install ispconfig-rest-cli`. See [cli/README.md](cli/README.md).
 
 ## Guided installer (install.sh)

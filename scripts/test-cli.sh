@@ -16,8 +16,8 @@ labels=(--label local.repo=non7top/ispconfig-rest --label "local.purpose=check t
 
 check='
 fail() { echo "FAIL: $*" >&2; exit 1; }
-ispconfig-rest-cli --version | grep -q "^ispconfig-rest-cli [0-9]" || fail "--version"
-ispconfig-rest-cli dns soa create --help | grep -q "field origin" || fail "command help"
+ispcli --version | grep -q "^ispcli [0-9]" || fail "--version"
+ispcli dns soa create --help | grep -q "field origin" || fail "command help"
 cat > /tmp/server.py <<"PY"
 import http.server
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -33,7 +33,7 @@ server.handle_request()
 PY
 python3 /tmp/server.py > /tmp/ready 2>/dev/null &
 for _ in $(seq 50); do grep -q ready /tmp/ready && break; sleep 0.1; done
-ISPC_REST_URL=http://127.0.0.1:8099 ISPC_REST_KEY=test ispconfig-rest-cli dns soa get 7 | grep -q "\"id\": 7" || fail "request"
+ISPC_REST_URL=http://127.0.0.1:8099 ISPC_REST_KEY=test ispcli dns soa get 7 | grep -q "\"id\": 7" || fail "request"
 echo "ALL CHECKS PASSED"
 '
 
