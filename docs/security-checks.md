@@ -9,7 +9,7 @@ Codex findings are advisory. Deterministic checks and application tests block th
 | Composer audit | All locked production and development packages | Same events; any reported advisory or abandoned package fails |
 | Gitleaks | Full fetched Git history plus current tracked and non-ignored new files | Same events; findings and scanner errors fail; reports redact secret values |
 | PHPStan/Larastan | Level 1 across `app`, routes, config, database and application bootstrap; level 5 on middleware, API keys, base-model authorization and scope/error support | Same events; no error baseline or blanket suppressions |
-| PHPUnit | Full feature/unit suite, including tenant isolation, ACME restrictions, permissions, secret visibility and datalog behavior | PRs, configured branch pushes and tags; PHP 8.3, 8.4 and 8.5 |
+| PHPUnit | Full feature/unit suite, including tenant isolation, ACME restrictions, permissions, secret visibility and datalog behavior | PRs, configured branch pushes and tags; PHP 8.3 and 8.5 |
 | Installer/updater checks | Bash syntax and updater integration tests, including published-ref provenance and safe, checksum-verified Composer bootstrap | Same events as PHPUnit |
 | HTTP smoke tests | Actual loopback HTTP requests as admin, reseller and client; invalid/revoked/dev keys, tenant reads/writes/listing, admin-only route, private files, error redaction | Same events as PHPStan; disposable SQLite, production environment |
 | CodeQL | GitHub Actions, Python and JavaScript tooling | PRs, main/develop, weekly, manual; uploads code-scanning alerts |
@@ -130,7 +130,7 @@ alerts, and protected-branch rules requiring the standard test/security jobs. Co
 for CodeQL if those alerts should block merges. Do not require the advisory Codex job. These are GitHub settings;
 committing workflow files alone cannot enable them. This session did not change repository administration settings.
 
-## Initial local audit — 2026-10-28
+## Initial local audit - 2026-10-28
 
 The dependency audit on base commit `88e3bb8` reported 23 advisories across Guzzle, Laravel, CommonMark, Flysystem
 and Symfony HttpFoundation. The lockfile now updates these within existing major-version constraints, plus Guzzle's
@@ -171,7 +171,7 @@ Semgrep and its rule fixtures, Gitleaks history/worktree scans and negative cont
 15 local subscription-runner tests, 3 scanner-runner tests, and workflow syntax validation.
 
 
-## Remediation validation — 2026-10-28
+## Remediation validation - 2026-10-28
 
 The follow-up fixes have regression coverage for resource ownership, DNS write permissions, restricted-key
 change visibility, scoped mail cleanup and archive streaming during filesystem entry replacement. Installer
