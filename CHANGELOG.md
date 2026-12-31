@@ -3,6 +3,22 @@
 Release notes for ISPConfig REST API. Versions refer to the application release;
 the HTTP API remains under `/api/v1`.
 
+## [1.7.0-fork.4](https://github.com/non7top/ispconfig-rest/compare/v1.7.0-fork.3...v1.7.0-fork.4) (2026-12-31)
+
+
+### Added
+
+* **cli:** add a remote command line client generated from the OpenAPI spec ([812c311](https://github.com/non7top/ispconfig-rest/commit/812c311da39d073ded89ecab304a23c5b6dcd8cc))
+* **cli:** name the command ispcli ([ef8f5c8](https://github.com/non7top/ispconfig-rest/commit/ef8f5c83c71225fbd4979d3a3f8ab0f35827169c))
+* **cli:** print tables by default, with --json and --fields ([7cf32d1](https://github.com/non7top/ispconfig-rest/commit/7cf32d17bc2bb5c64a92fe80cc3c84ebc6a1990f))
+* **cli:** remote command line client, published as a deb and on PyPI ([f15e0c1](https://github.com/non7top/ispconfig-rest/commit/f15e0c14469998ae653654ce8023978396e8c1f2))
+* **packaging:** build the client as a .deb and Python distributions ([8c1855c](https://github.com/non7top/ispconfig-rest/commit/8c1855cf1ecce2459768a1c70414a06a463b8fef))
+
+
+### Fixed
+
+* **tests:** rename a list query helper that clashes with Laravel 13 ([9df9d33](https://github.com/non7top/ispconfig-rest/commit/9df9d332cc334dec2841df6eb5f6348d54deda4f))
+
 ## [1.7.0-fork.3] - 2026-12-29
 
 ### Fixed
