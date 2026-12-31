@@ -24,6 +24,6 @@ jobs:
         with:
           node-version: 22
 
-      - uses: non7top/release-please-forecast@328ddec7835fff929ab0d418559db5a38c1fe473 # v1.10.1
+      - uses: non7top/release-please-forecast@0b244ecfdfd57694147f7e6da53b5a7a92b16a12 # v1.10.2
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
