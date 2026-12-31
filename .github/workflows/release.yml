@@ -5,6 +5,12 @@ on:
   workflow_run:
     workflows: [tests]
     types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Id of a successful tests run of a release tag to publish again
+        required: true
+        type: string
 
 permissions: {}
 
@@ -12,21 +18,32 @@ jobs:
   publish:
     # only tag pushes of this repository start with v; its branch triggers are main, develop and 0*
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'v')
+      startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
       actions: read
       id-token: write
+    env:
+      RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
     steps:
+      - name: Require a successful tests run of a release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json workflowName,conclusion,headBranch,event \
+            --jq '[.workflowName, .conclusion, .event, .headBranch] | join(" ")')"
+          [[ "$run" =~ ^tests\ success\ (push|workflow_dispatch)\ v[0-9] ]] || { echo "Not a release run: $run"; exit 1; }
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: deb
           path: dist
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ env.RUN_ID }}
           github-token: ${{ github.token }}
 
       - name: Check the distributions
