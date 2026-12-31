@@ -45,7 +45,7 @@ class ListQueryAliasTest extends TestCase
         };
     }
 
-    private function query(): Builder
+    private function backupQuery(): Builder
     {
         $model = new class extends Model
         {
@@ -70,7 +70,7 @@ class ListQueryAliasTest extends TestCase
     public function test_default_order_desc_is_honoured(): void
     {
         $result = $this->lister()->run(
-            $this->query(),
+            $this->backupQuery(),
             Request::create('/x', 'GET'),
             sortable: ['created_at', 'id'],
             defaultSort: 'created_at',
@@ -84,7 +84,7 @@ class ListQueryAliasTest extends TestCase
     public function test_sort_alias_maps_public_name_to_column(): void
     {
         $result = $this->lister()->run(
-            $this->query(),
+            $this->backupQuery(),
             Request::create('/x', 'GET', ['sort' => 'id', 'order' => 'asc']),
             sortable: ['created_at', 'id'],
             defaultSort: 'created_at',
@@ -100,7 +100,7 @@ class ListQueryAliasTest extends TestCase
         $this->expectException(BadRequestHttpException::class);
 
         $this->lister()->run(
-            $this->query(),
+            $this->backupQuery(),
             Request::create('/x', 'GET', ['sort' => 'tstamp']),
             sortable: ['created_at', 'id'],
             defaultSort: 'created_at',
@@ -112,7 +112,7 @@ class ListQueryAliasTest extends TestCase
     public function test_existing_callers_still_default_to_ascending(): void
     {
         $result = $this->lister()->run(
-            $this->query(),
+            $this->backupQuery(),
             Request::create('/x', 'GET'),
             sortable: ['tstamp'],
             defaultSort: 'tstamp',
