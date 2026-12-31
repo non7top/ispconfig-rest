@@ -3,6 +3,14 @@
 Release notes for ISPConfig REST API. Versions refer to the application release;
 the HTTP API remains under `/api/v1`.
 
+## [1.7.0-fork.5](https://github.com/non7top/ispconfig-rest/compare/v1.7.0-fork.4...v1.7.0-fork.5) (2026-12-31)
+
+
+### Fixed
+
+* **release:** dispatch the PyPI publish after the release tests run ([8458bfd](https://github.com/non7top/ispconfig-rest/commit/8458bfd44da674a66ab3ee4e9f15437a373398c4))
+* **release:** dispatch the PyPI publish after the release tests run ([9057790](https://github.com/non7top/ispconfig-rest/commit/90577907a1991a6409dd417794e5076220ae1c8d))
+
 ## [1.7.0-fork.4](https://github.com/non7top/ispconfig-rest/compare/v1.7.0-fork.3...v1.7.0-fork.4) (2026-12-31)
 
 
