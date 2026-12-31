@@ -98,6 +98,11 @@ repository holds only the newest release; older packages are on the GitHub relea
 gh attestation verify ispconfig-rest_<version>_all.deb --repo non7top/ispconfig-rest
 ```
 
+## Remote command line client
+
+`ispconfig-rest-cli` manages the API from another machine: `apt-get install ispconfig-rest-cli` from the repository
+above (Ubuntu 24.04 and 26.04), or `pipx install ispconfig-rest-cli`. See [cli/README.md](cli/README.md).
+
 ## Guided installer (install.sh)
 
 Where you want the web server, php-fpm pool and firewall wired up for you, run the installer on your existing ISPConfig 3.3 or 3.4 host and it wires everything up:
