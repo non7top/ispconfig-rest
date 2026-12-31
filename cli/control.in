@@ -1,0 +1,13 @@
+Package: ispconfig-rest-cli
+Version: @VERSION@
+Architecture: all
+Maintainer: Vladimir Berezhnoy <non7top@gmail.com>
+Section: admin
+Priority: optional
+Installed-Size: @SIZE@
+Depends: python3 (>= 3.10), ca-certificates
+Homepage: https://github.com/non7top/ispconfig-rest
+Description: command line client for the ISPConfig REST API
+ Manages ISPConfig from another machine through the REST API: the commands
+ are generated from the API's OpenAPI specification. It does not need the
+ ispconfig-rest server package, PHP or ISPConfig on this machine.

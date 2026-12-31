@@ -34,6 +34,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Check the remote client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml
+          /usr/bin/python3 -m unittest discover -s tests/Cli
+          bash -n scripts/build-cli.sh scripts/test-cli.sh
+
       - name: Check the manager and installer
         run: |
           python3 -m unittest discover -s tests/Integration/updater -p 'test_*.py'
@@ -302,16 +309,23 @@ jobs:
       - name: Install and check the package on PHP 8.3, 8.4 and 8.5
         run: |
           shopt -s nullglob
-          files=(dist/*.deb)
+          files=(dist/ispconfig-rest_*.deb)
           [ "${#files[@]}" -eq 1 ] || { echo "Expected one package, found ${#files[@]}."; exit 1; }
           for image in php:8.3-cli php:8.4-cli php:8.5-cli; do
             scripts/test-deb.sh "${files[0]}" "$image"
           done
 
+      - name: Build and check the client package and Python distributions
+        run: |
+          scripts/build-cli.sh "$(tr -d '[:space:]' < VERSION)" dist
+          scripts/test-cli.sh dist
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: deb
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/pypi/*
           retention-days: 7
           if-no-files-found: error
 
@@ -329,11 +343,11 @@ jobs:
           name: deb
           path: dist
 
-      - name: Check the package
+      - name: Check the packages
         run: |
           shopt -s nullglob
           files=(dist/*.deb)
-          [ "${#files[@]}" -eq 1 ] || { echo "Expected one package, found ${#files[@]}."; exit 1; }
+          [ "${#files[@]}" -eq 2 ] || { echo "Expected two packages, found ${#files[@]}."; exit 1; }
           (cd dist && sha256sum ./*.deb > SHA256SUMS)
 
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
@@ -356,12 +370,12 @@ jobs:
           commit-message: 'apt-repo: ${{ github.ref_name }}'
           github-token: ${{ github.token }}
 
-      - name: Attach the package to the release
+      - name: Attach the packages to the release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           shopt -s nullglob
           assets=(dist/*.deb dist/SHA256SUMS)
-          [ "${#assets[@]}" -eq 2 ] || { echo "Expected a package and SHA256SUMS."; exit 1; }
+          [ "${#assets[@]}" -eq 3 ] || { echo "Expected two packages and SHA256SUMS."; exit 1; }
           gh release upload "$RELEASE_TAG" --clobber --repo "$GITHUB_REPOSITORY" "${assets[@]}"

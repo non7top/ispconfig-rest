@@ -1,0 +1,40 @@
+name: release
+
+# Publishes the client distributions that the tests run of a release tag built and checked.
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  publish:
+    # only tag pushes of this repository start with v; its branch triggers are main, develop and 0*
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      actions: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: deb
+          path: dist
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the distributions
+        run: |
+          shopt -s nullglob
+          files=(dist/pypi/*.whl dist/pypi/*.tar.gz)
+          [ "${#files[@]}" -eq 2 ] || { echo "Expected a wheel and an sdist, found ${#files[@]}."; exit 1; }
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist/pypi
