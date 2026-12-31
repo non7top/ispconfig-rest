@@ -4,6 +4,7 @@ import ipaddress
 import json
 import os
 import pathlib
+import shutil
 import ssl
 import stat
 import sys
@@ -20,6 +21,8 @@ USAGE = f"""usage: {PROG} <group> <resource...> <verb> [id...] [name=value...] [
   name:=JSON     body field or parameter given as JSON (arrays, objects, null)
   --data SRC     whole body: JSON text, @file or - for stdin
   --all          fetch every page of a list
+  --json         print the answer as JSON instead of a table
+  --fields A,B   table columns (or rows of a single record)
   --profile NAME section of the config file (default: default)
   --config FILE  config file (default: ~/.config/{PROG}/config.ini)
   --help         describe a group or a command
@@ -92,21 +95,96 @@ def describe(table, tokens):
         print(f"{' '.join(command):<48} {summary}")
 
 
+def cell(value):
+    if value is None or value == '' or value == []:
+        return '-'
+    if isinstance(value, bool):
+        return 'yes' if value else 'no'
+    if isinstance(value, list) and not any(isinstance(item, (dict, list)) for item in value):
+        value = ', '.join(map(str, value))
+    elif isinstance(value, (dict, list)):
+        value = json.dumps(value, ensure_ascii=False)
+    # server data must not be able to drive the terminal
+    return ''.join(char if char.isprintable() else ' ' for char in str(value))
+
+
+def clip(text, limit):
+    return text if limit is None or len(text) <= limit else text[:limit - 3] + '...'
+
+
+def layout(rows, limit):
+    widths = [max(len(clip(row[index], limit)) for row in rows) for index in range(len(rows[0]))]
+    return ['  '.join(clip(text, limit).ljust(width) for text, width in zip(row, widths)).rstrip() for row in rows]
+
+
+def table_columns(records, width):
+    """Picks the columns that carry something and fit the terminal; returns them and the number left out."""
+    names = list(dict.fromkeys(name for record in records for name in record))
+    useful = [name for name in names
+              if not name.startswith('sys_') and any(cell(record.get(name)) != '-' for record in records)]
+    useful.sort(key=lambda name: name != 'id')
+    if width is None:
+        return useful, len(names) - len(useful)
+    chosen, used = [], 0
+    for name in useful:
+        size = max(len(clip(cell(value), 40)) for value in [name] + [record.get(name) for record in records])
+        if chosen and used + size + 2 > width:
+            break
+        chosen.append(name)
+        used += size + 2
+    return chosen, len(names) - len(chosen)
+
+
+def print_table(answer, fields, width):
+    """width is None when the output is not a terminal: nothing is cut or left out to fit."""
+    listing = isinstance(answer, dict) and isinstance(answer.get('data'), list) and 'meta' in answer
+    records = answer['data'] if listing else answer
+    limit = None if width is None else 40
+    if isinstance(records, dict):
+        names = fields or list(records)
+        for line in layout([[name, cell(records.get(name))] for name in names] or [['-', '-']], None):
+            print(line)
+        return
+    if not isinstance(records, list) or not all(isinstance(record, dict) for record in records):
+        print(json.dumps(answer, indent=2, ensure_ascii=False))
+        return
+    if not records:
+        print('no results', file=sys.stderr)
+        return
+    columns, hidden = (fields, 0) if fields else table_columns(records, width)
+    for line in layout([columns] + [[cell(record.get(name)) for name in columns] for record in records], limit):
+        print(line)
+    total = answer['meta'].get('total', len(records)) if listing else len(records)
+    if total > len(records):
+        print(f'{len(records)} of {total} rows; use --all for the rest', file=sys.stderr)
+    if hidden and width is not None:
+        print(f'{hidden} columns not shown; use --fields or --json', file=sys.stderr)
+
+
+def show(answer, options):
+    if options['json']:
+        print(json.dumps(answer, indent=2, ensure_ascii=False))
+        return
+    fields = [name for name in (options['fields'] or '').split(',') if name]
+    print_table(answer, fields, shutil.get_terminal_size().columns if sys.stdout.isatty() else None)
+
+
 def parse_args(argv):
-    options = {'all': False, 'help': False, 'data': None, 'profile': None, 'config': None}
+    options = {'all': False, 'json': False, 'help': False, 'data': None, 'fields': None, 'profile': None,
+               'config': None}
     tokens = []
     position = 0
     while position < len(argv):
         token = argv[position]
         name, equals, value = token.partition('=')
-        if name in ('--data', '--profile', '--config'):
+        if name in ('--data', '--fields', '--profile', '--config'):
             if not equals:
                 position += 1
                 if position >= len(argv):
                     raise Fail(f'{name} needs a value')
                 value = argv[position]
             options[name[2:]] = value
-        elif token in ('--all', '--help', '-h'):
+        elif token in ('--all', '--json', '--help', '-h'):
             options['help' if token == '-h' else token[2:]] = True
         elif token.startswith('--'):
             raise Fail(f'unknown option {name}')
@@ -316,7 +394,7 @@ def run(argv):
     if options['all']:
         if method != 'GET':
             raise Fail('--all only applies to lists')
-        print(json.dumps(fetch_all(connection, path, query), indent=2, ensure_ascii=False))
+        show(fetch_all(connection, path, query), options)
         return
     content, headers = send(connection, method, path, query, body)
     if headers.get('X-Change-Set-Id'):
@@ -324,7 +402,7 @@ def run(argv):
     if not content:
         return
     if 'json' in headers.get('Content-Type', ''):
-        print(json.dumps(decode(content), indent=2, ensure_ascii=False))
+        show(decode(content), options)
     else:
         sys.stdout.buffer.write(content)
 

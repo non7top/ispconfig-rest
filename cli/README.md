@@ -50,7 +50,9 @@ ispcli dns soa create --data @zone.json
 ```
 
 `name=value` is a query parameter on reads and deletes and a body field on writes. Use `name:=JSON` for arrays, objects
-and null. Answers are printed as JSON; errors go to stderr with exit code 1 (2 for usage errors).
+and null. Answers are printed as tables; `--json` prints them as the API sent them, which is what scripts should read.
+A list table leaves out empty and `sys_*` columns, and on a terminal those that do not fit; `--fields id,origin` picks
+them yourself. Errors go to stderr with exit code 1 (2 for usage errors).
 
 A route the client does not know (an extension, or a newer server) can be called directly:
 

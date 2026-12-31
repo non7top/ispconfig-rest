@@ -62,6 +62,32 @@ class Commands(unittest.TestCase):
                 request(*tokens)
 
 
+class Tables(unittest.TestCase):
+    def table(self, answer, fields=(), width=None):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            cli.print_table(answer, list(fields), width)
+        return out.getvalue().splitlines(), err.getvalue()
+
+    def test_list_drops_empty_and_system_columns(self):
+        rows = [{'sys_userid': 1, 'origin': 'a.', 'id': 1, 'xfer': None, 'active': True}]
+        out, err = self.table({'data': rows, 'meta': {'total': 3}})
+        self.assertEqual(out, ['id  origin  active', '1   a.      yes'])
+        self.assertIn('1 of 3 rows', err)
+
+    def test_a_narrow_terminal_leaves_columns_out_and_says_so(self):
+        out, err = self.table([{'id': 1, 'long': 'x' * 60}], width=20)
+        self.assertEqual(out, ['id', '1'])
+        self.assertIn('1 columns not shown', err)
+
+    def test_chosen_fields_and_single_records(self):
+        self.assertEqual(self.table([{'a': 1, 'b': 2}], fields=['b'])[0], ['b', '2'])
+        self.assertEqual(self.table({'id': 7, 'tags': ['x', 'y']})[0], ['id    7', 'tags  x, y'])
+
+    def test_control_characters_are_not_printed(self):
+        self.assertNotIn('\x1b', ''.join(self.table({'name': 'a\x1b[2Jb'})[0]))
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -125,7 +151,7 @@ class Http(unittest.TestCase):
         return str(path)
 
     def test_all_pages(self):
-        code, out, _ = self.run_cli('dns', 'soa', 'list', '--all')
+        code, out, _ = self.run_cli('dns', 'soa', 'list', '--all', '--json')
         self.assertEqual((code, json.loads(out)['data']), (0, [{'id': 0}, {'id': 1}]))
 
     def test_delete_reports_the_change_set(self):
