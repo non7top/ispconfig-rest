@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ispconfig-rest-cli"
+# set from the VERSION file by scripts/build-cli.sh
+version = "0.0.0"
+description = "Command line client for the ISPConfig REST API"
+readme = "README.md"
+license = "BSD-3-Clause"
+requires-python = ">=3.10"
+
+[project.urls]
+Homepage = "https://github.com/non7top/ispconfig-rest"
+
+[project.scripts]
+ispconfig-rest-cli = "ispconfig_rest_cli:main"
+
+[tool.setuptools]
+packages = ["ispconfig_rest_cli"]
+
+[tool.setuptools.package-data]
+ispconfig_rest_cli = ["api.json"]
