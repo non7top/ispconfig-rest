@@ -369,7 +369,7 @@ cache. This exposes only the login URL, without credentials or other ISPConfig c
 php artisan test
 ```
 
-The suite runs against an in-memory SQLite database with ISPConfig-shaped schemas and asserts, among other things, the exact byte format of every `sys_datalog` payload. CI checks PHP 8.3, 8.4 and 8.5 on `main` pushes and pull requests (`.github/workflows/tests.yml`). The core suite never loads extensions checked out in `extensions/`; each extension runs its own suite inside a core checkout.
+The suite runs against an in-memory SQLite database with ISPConfig-shaped schemas and asserts, among other things, the exact byte format of every `sys_datalog` payload. CI checks PHP 8.3 and 8.5 on `main` pushes and pull requests (`.github/workflows/tests.yml`). The core suite never loads extensions checked out in `extensions/`; each extension runs its own suite inside a core checkout.
 
 ## Known deviations from legacy ISPConfig
 
