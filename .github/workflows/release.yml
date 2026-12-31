@@ -1,4 +1,4 @@
-name: pypi
+name: release
 
 # Publishes the client distributions that the tests run of a release tag built and checked.
 on:
