@@ -5,6 +5,12 @@ the HTTP API remains under `/api/v1`.
 
 ## [Unreleased]
 
+### Fixed
+
+- `POST /sites/web-domains/{id}/ssl/renew` now emits a `sys_datalog` update transitioning `ssl_letsencrypt` from `n`
+  to `y` (without altering the `web_domain` row). Previously it wrote a no-change resync entry (`old === new`), which
+  ISPConfig's web plugins and `GET /sites/web-domains/{id}/ssl/status` ignore.
+
 ## [1.7.0] - 2026-12-21
 
 ### Added
