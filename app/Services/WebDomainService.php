@@ -426,12 +426,27 @@ class WebDomainService
     }
 
     /**
-     * Let's Encrypt renewal trigger: a forced no-change datalog update
-     * (the resync mechanism) making the LE plugin re-evaluate the domain.
+     * Let's Encrypt renewal trigger: emit a web_domain datalog update whose
+     * old snapshot has ssl_letsencrypt='n' and new snapshot has 'y', without
+     * mutating the web_domain row (ISPConfig skips LE on no-change updates).
      */
     public function renewLetsEncrypt(WebDomain $domain): void
     {
-        $domain->forceDatalog()->save();
+        $record = $domain->getRawOriginal();
+        if ($record === []) {
+            $record = $domain->getAttributes();
+        }
+
+        $oldRecord = array_merge($record, ['ssl_letsencrypt' => 'n']);
+
+        $this->datalog->log(
+            $domain->getTable(),
+            $domain->getKeyName(),
+            $domain->getKey(),
+            'u',
+            $oldRecord,
+            $record
+        );
     }
 
     /**
