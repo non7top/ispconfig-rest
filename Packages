@@ -1,0 +1,45 @@
+Package: ispconfig-rest
+Version: 1.7.0-fork.6
+Architecture: all
+Maintainer: Vladimir Berezhnoy <non7top@gmail.com>
+Installed-Size: 53788
+Filename: ./ispconfig-rest_1.7.0-fork.6_all.deb
+Size: 4002892
+MD5sum: 8ac9b92f144aae0126ba49c21501d640
+SHA1: 8d2b14bc7b9277dbc0816ecf835c1fc5392ca60a
+SHA256: b289bed259b580fa8742e78b56283c2de63ecedc4626202dd851cf3256d6e717
+Section: admin
+Priority: optional
+Homepage: https://github.com/non7top/ispconfig-rest
+Description: REST API for ISPConfig
+ A contract-first REST API in front of an ISPConfig 3.3 database; it
+ journals every change through sys_datalog and never writes ISPConfig's
+ own tables directly.
+ .
+ The package ships the application with its dependencies built, the
+ ispconfig-rest manager, a system user and the /var/log and /var/cache
+ directories. It writes no configuration and runs no migration: the
+ environment file in /etc/ispconfig-rest, the php-fpm pool and the web
+ server are set up by the administrator, then `ispconfig-rest migrate`
+ creates the API's own tables. A PHP 8.3 or newer command line is needed
+ for the manager and is not a declared dependency.
+
+Package: ispconfig-rest-cli
+Version: 1.7.0-fork.6
+Architecture: all
+Maintainer: Vladimir Berezhnoy <non7top@gmail.com>
+Installed-Size: 216
+Depends: python3 (>= 3.10), ca-certificates
+Filename: ./ispconfig-rest-cli_1.7.0-fork.6_all.deb
+Size: 18156
+MD5sum: 84fdbedb9b1073a030e6ba5b340f2977
+SHA1: 613d8b16ac6dd1e13ddf1d286cd313d652d715d8
+SHA256: a1b5ddb5c7d2a62f0a0aa528edca85df713581b4b840e64b3e2d17b823c95297
+Section: admin
+Priority: optional
+Homepage: https://github.com/non7top/ispconfig-rest
+Description: command line client for the ISPConfig REST API
+ Manages ISPConfig from another machine through the REST API: the commands
+ are generated from the API's OpenAPI specification. It does not need the
+ ispconfig-rest server package, PHP or ISPConfig on this machine.
+

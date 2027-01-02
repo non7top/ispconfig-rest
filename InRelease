@@ -1,0 +1,12 @@
+Origin: ispconfig-rest
+Label: ispconfig-rest
+Suite: stable
+Codename: stable
+Architectures: all
+Components: main
+Description: ispconfig-rest repository (sigstore-verified, no GPG signature)
+Date: Sat, 02 Jan 2027 11:20:38 +0000
+SHA256:
+ 686b8cf15faae9a3392c4e25ed715aa1305671991c6e9ef804da52ac5cb2fe01 1892 Packages
+ d60a82108b80f8bd07bf1d6d512a45045662982218d33fe41815807281e5e9d5 964 Packages.gz
+ 5db0c4067d6c41768c004332d6748aaf6b384793d314b496d339893a7b463523 1064 Packages.xz
