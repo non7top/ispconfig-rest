@@ -3,6 +3,14 @@
 Release notes for ISPConfig REST API. Versions refer to the application release;
 the HTTP API remains under `/api/v1`.
 
+## [1.7.0-fork.6](https://github.com/non7top/ispconfig-rest/compare/v1.7.0-fork.5...v1.7.0-fork.6) (2027-01-02)
+
+
+### Fixed
+
+* **ssl:** trigger Let's Encrypt on renew datalog entry ([fbbef33](https://github.com/non7top/ispconfig-rest/commit/fbbef33ccb2bdfd8f0e93a828e128b1590a089c9))
+* **ssl:** trigger Let's Encrypt on renew datalog entry ([17d256f](https://github.com/non7top/ispconfig-rest/commit/17d256f7331843aede7670c3c15a5aa6e4a5b99c))
+
 ## [1.7.0-fork.5](https://github.com/non7top/ispconfig-rest/compare/v1.7.0-fork.4...v1.7.0-fork.5) (2026-12-31)
 
 
