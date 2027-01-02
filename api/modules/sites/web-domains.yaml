@@ -509,10 +509,11 @@
       **API-only extension** — legacy ISPConfig has no interface-triggered
       renewal (Let's Encrypt renewal is automatic server-side).
 
-      This endpoint writes a forced no-change datalog update for the
-      `web_domain` record (the same mechanism ISPConfig's resync tool uses),
-      which makes the server's Let's Encrypt plugin re-evaluate the domain
-      and renew/re-issue the certificate if needed.
+      This endpoint writes a `sys_datalog` update for the `web_domain` record
+      whose `old` snapshot has `ssl_letsencrypt: n` and `new` snapshot has
+      `ssl_letsencrypt: y` (without altering the database row), which makes the
+      server's Let's Encrypt plugin re-evaluate the domain and renew/re-issue
+      the certificate if needed.
 
       Returns 400 when `ssl_letsencrypt` is not `y` for the domain, or when
       the domain is not SSL-enabled. The 200 response confirms only that the

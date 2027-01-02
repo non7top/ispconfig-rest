@@ -155,7 +155,7 @@ class WebDomainSslApiTest extends SitesApiTestCase
         $this->assertSame(0, DB::table('sys_datalog')->count());
     }
 
-    public function test_renew_writes_forced_no_change_datalog_update(): void
+    public function test_renew_writes_letsencrypt_transition_datalog_update(): void
     {
         $id = $this->seedVhost();
         DB::table('web_domain')->where('domain_id', $id)->update(['ssl_letsencrypt' => 'y', 'ssl' => 'y']);
@@ -164,15 +164,20 @@ class WebDomainSslApiTest extends SitesApiTestCase
             ->assertOk()
             ->assertExactJson(['ssl_letsencrypt' => 'y', 'queued' => true]);
 
-        // A forced datalog u despite zero column changes (resync mechanism).
+        // DB row stays untouched; sys_datalog carries ssl_letsencrypt n -> y so
+        // ISPConfig's web plugin triggers Let's Encrypt instead of skipping it.
+        $this->assertDatabaseHas('web_domain', ['domain_id' => $id, 'ssl' => 'y', 'ssl_letsencrypt' => 'y']);
+
         $rows = $this->datalogRows('web_domain');
         $this->assertCount(1, $rows);
         $this->assertSame('u', $rows[0]->action);
         $this->assertSame('domain_id:'.$id, $rows[0]->dbidx);
 
         $data = unserialize($rows[0]->data);
-        $this->assertSame(['new', 'old'], array_keys($data)); // forced path serializes new first
-        $this->assertSame($data['new'], $data['old']); // no actual change
+        $this->assertSame(['old', 'new'], array_keys($data));
+        $this->assertSame('n', $data['old']['ssl_letsencrypt']);
         $this->assertSame('y', $data['new']['ssl_letsencrypt']);
+        $this->assertSame('y', $data['old']['ssl']);
+        $this->assertSame('y', $data['new']['ssl']);
     }
 }
