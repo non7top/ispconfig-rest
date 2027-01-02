@@ -686,4 +686,23 @@ class WebDomainSslStatusApiTest extends TestCase
             ->assertJsonPath('state', 'failed')
             ->assertJsonPath('certificate', null);
     }
+
+    public function test_renew_endpoint_is_tracked_as_requested_by_status_endpoint(): void
+    {
+        $site = $this->site(['ssl' => 'y', 'ssl_letsencrypt' => 'y']);
+
+        $this->postJson("/api/v1/sites/web-domains/{$site}/ssl/renew", [], $this->tenantHeaders('admin'))
+            ->assertOk();
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('state', 'requested')
+            ->assertJsonPath('change_status', 'pending');
+
+        $entryId = (int) DB::table('sys_datalog')->max('datalog_id');
+        $this->processedUpTo($entryId);
+
+        $this->sslStatus($site)->assertOk()
+            ->assertJsonPath('state', 'issued')
+            ->assertJsonPath('change_status', 'applied');
+    }
 }
